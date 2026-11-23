@@ -20,10 +20,10 @@ const ROLE_ICONS = {
   admin: { Icon: Wrench, color: '#5d6470' },
 }
 
-/** Only same-app paths may be returned to after sign-in (no external or protocol-relative URLs). */
+/** Only same-app paths may be returned to after sign-in (no external, root, or protocol-relative URLs). */
 function safeReturnPath(from) {
   if (!from || typeof from !== 'string') return null
-  if (!from.startsWith('/') || from.startsWith('//') || from.startsWith('/login')) return null
+  if (!from.startsWith('/') || from === '/' || from.startsWith('/?') || from.startsWith('//') || from.startsWith('/login')) return null
   return from
 }
 

@@ -37,6 +37,7 @@ import { getMyApprovalAction } from '../../api/approvalsApi'
 import { DecisionPanel } from '../approvals/components/DecisionPanel'
 import { RouteTimeline } from '../approvals/components/RouteTimeline'
 import { BreachTable } from '../approvals/components/BreachTable'
+import { canSubmitProposal, sessionRoleLabel } from '../../auth/session'
 
 /** A configured percentage, or 'Not configured' when the Admin has not set it (no assumed value). */
 function pctOrNotConfigured(value) {
@@ -62,6 +63,7 @@ export function ProposalReviewSubmitPage() {
 
   const [activeProposalId, setActiveProposalId] = useState(resolveInitialProposalId)
   const proposalId = activeProposalId
+  const canSubmit = canSubmitProposal()
 
   // Backend state
   const [readiness, setReadiness] = useState(null)
@@ -926,29 +928,40 @@ export function ProposalReviewSubmitPage() {
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={handleSubmit}
-                    disabled={!readiness?.is_ready || isSubmitting}
-                    className="w-full py-3 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold rounded-lg text-[14px] transition-all flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Clock className="w-4 h-4 animate-spin" />
-                        Submitting for Governance Review...
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-4 h-4" />
-                        Submit for Approval
-                      </>
-                    )}
-                  </button>
+                  {!canSubmit ? (
+                    <div role="status" className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[12px] text-amber-800 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                      <span>
+                        <strong>Submission Restricted:</strong> Your role ({sessionRoleLabel()}) cannot submit proposals for approval. Only Sales and Presales roles have submission privileges.
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleSubmit}
+                        disabled={!readiness?.is_ready || isSubmitting}
+                        className="w-full py-3 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold rounded-lg text-[14px] transition-all flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <Clock className="w-4 h-4 animate-spin" />
+                            Submitting for Governance Review...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="w-4 h-4" />
+                            Submit for Approval
+                          </>
+                        )}
+                      </button>
 
-                  {!readiness?.is_ready && (
-                    <p className="text-[11px] text-amber-700 text-center font-medium">
-                      Submit is disabled until all 8 checklist criteria are fulfilled.
-                    </p>
+                      {!readiness?.is_ready && (
+                        <p className="text-[11px] text-amber-700 text-center font-medium">
+                          Submit is disabled until all 8 checklist criteria are fulfilled.
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               )}

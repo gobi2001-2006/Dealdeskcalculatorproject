@@ -47,9 +47,11 @@ import {
   getCatalogueFeatures,
 } from '../../api/catalogueApi'
 import { getPacks } from '../../api/packsApi'
+import { getProposalHubspotStatus } from '../../api/hubspotApi'
 import { useProposal } from '../../context/ProposalContext'
 import { CalculationNotices } from '../../components/common/CalculationNotices'
 import { formatMoney, readCalculationTotals } from '../../utils/calculationView'
+import { canEditConfigurator, sessionRoleLabel } from '../../auth/session'
 
 const MASTER_SOURCES = [
   ['countries', getCountries, 'countries'],
@@ -111,6 +113,7 @@ export function CalculatorPage() {
   const [calculatedInputsSignature, setCalculatedInputsSignature] = useState(null)
   const [toastMessage, setToastMessage] = useState('')
   const [toastType, setToastType] = useState('success') // 'success' | 'warning' | 'error'
+  const canEdit = canEditConfigurator()
 
   // Input signature to detect when parameters change after calculation
   const currentInputsSignature = useMemo(() => {
@@ -219,11 +222,21 @@ export function CalculatorPage() {
         } catch (err) {
           if (err.response?.status !== 404) throw err // 404 = never calculated
         }
+        let hubspotStatus = null
+        try {
+          hubspotStatus = await getProposalHubspotStatus(idToLoad)
+        } catch {
+          // non-blocking
+        }
         const { clientInfo: loadedClient, countryConfigs: loadedConfigs } = deserializeBackendProposal(
           backendProposal,
           { masters, latestCalc },
         )
-        setClientInfo((prev) => ({ ...prev, ...loadedClient }))
+        setClientInfo((prev) => ({
+          ...prev,
+          ...loadedClient,
+          hubspot: hubspotStatus?.has_imported_deal ? hubspotStatus : prev.hubspot || null,
+        }))
         setCountryConfigs(loadedConfigs)
         setCalculatedInputsSignature(null)
         // Base (undiscounted) pricing of the saved lines; saved discounts are not applied here.
@@ -530,24 +543,28 @@ export function CalculatorPage() {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => setIsAddCountryOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200"
-              >
-                <Plus className="w-4 h-4 text-orange-600" aria-hidden="true" />
-                <span>Add Country</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddCountryOpen(true)}
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200"
+                >
+                  <Plus className="w-4 h-4 text-orange-600" aria-hidden="true" />
+                  <span>Add Country</span>
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={handleTriggerSave}
-                disabled={isSaving}
-                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-50"
-              >
-                <Save className="w-4 h-4 text-slate-600" aria-hidden="true" />
-                <span>{clientInfo.proposalId ? 'Update Proposal' : 'Save Proposal'}</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={handleTriggerSave}
+                  disabled={isSaving}
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4 text-slate-600" aria-hidden="true" />
+                  <span>{clientInfo.proposalId ? 'Update Proposal' : 'Save Proposal'}</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -560,6 +577,15 @@ export function CalculatorPage() {
               </button>
             </div>
           </div>
+
+          {!canEdit && (
+            <div role="status" className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-[12px] text-amber-900 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>Read-Only Mode:</strong> Your role ({sessionRoleLabel()}) has view access. Modifying configurations and saving proposals are restricted to Sales, Presales, and Legal roles.
+              </span>
+            </div>
+          )}
 
           {masters.loadErrors?.length > 0 && (
             <div role="alert" className="p-3 rounded-lg border border-rose-200 bg-rose-50 text-[11px] text-rose-900 space-y-1">
@@ -581,6 +607,7 @@ export function CalculatorPage() {
             errors={clientErrors}
             customers={masters.customers}
             currencies={masters.currencies}
+            readOnly={!canEdit}
             onSelectCustomerTier={(tierId) => {
               setCountryConfigs((prev) =>
                 prev.map((c) => ({
@@ -607,14 +634,16 @@ export function CalculatorPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsAddCountryOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold text-orange-600 hover:text-orange-700 hover:bg-orange-50 rounded-lg transition-colors border border-transparent hover:border-orange-200"
-              >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Add Another Country</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddCountryOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold text-orange-600 hover:text-orange-700 hover:bg-orange-50 rounded-lg transition-colors border border-transparent hover:border-orange-200"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>Add Another Country</span>
+                </button>
+              )}
             </div>
 
             {countryConfigs.length === 0 ? (
@@ -647,6 +676,7 @@ export function CalculatorPage() {
                     onUpdateCountry={handleUpdateCountry}
                     onRemoveCountry={() => handleRemoveCountry(countryConfig.id)}
                     masters={masters}
+                    readOnly={!canEdit}
                   />
                 ))}
               </div>

@@ -234,10 +234,18 @@ describe('Route guard and session', () => {
     expect(screen.getByTestId('protected')).toBeInTheDocument()
   })
 
-  it('keeps the existing development setup working (VITE_DEALDESK_USER_ID)', () => {
+  it('checks authentication on protected routes even when VITE_DEALDESK_USER_ID is set (e.g. entering /catalogue directly)', () => {
     vi.stubEnv('VITE_DEALDESK_USER_ID', '1')
-    renderGuarded()
-    expect(screen.getByTestId('protected')).toBeInTheDocument()
+    renderGuarded('/catalogue')
+    expect(screen.queryByTestId('protected')).not.toBeInTheDocument()
+    expect(screen.getByTestId('where')).toHaveTextContent('/login?from=%2Fcatalogue')
+  })
+
+  it('redirects root route directly to /login without query params', () => {
+    vi.stubEnv('VITE_DEALDESK_USER_ID', '1')
+    renderGuarded('/')
+    expect(screen.queryByTestId('protected')).not.toBeInTheDocument()
+    expect(screen.getByTestId('where')).toHaveTextContent('/login')
   })
 
   it('treats an expired token as signed out', () => {

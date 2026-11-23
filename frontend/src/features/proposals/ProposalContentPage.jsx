@@ -34,6 +34,7 @@ import { getCatalogueFamilies } from '../../api/catalogueApi'
 import { getMasterRoles, getServiceRates } from '../../api/ratesApi'
 import { formatMoney, readCalculationTotals } from '../../utils/calculationView'
 import { ProposalPreviewModal } from './ProposalPreviewModal'
+import { canEditContent, sessionRoleLabel } from '../../auth/session'
 
 export const SECTIONS_CONFIG = [
   {
@@ -240,6 +241,7 @@ export function ProposalContentPage() {
       : null
   }
   const [activeTab, setActiveTab] = useState(() => normalizeSectionKey(initialSectionParam) || 'executive_summary')
+  const canEdit = canEditContent()
 
   useEffect(() => {
     const targetSection = normalizeSectionKey(searchParams.get('section') || searchParams.get('tab'))
@@ -1067,6 +1069,15 @@ export function ProposalContentPage() {
             )}
 
             {/* TOP COMPLETION INDICATOR BANNER */}
+            {!canEdit && (
+              <div role="status" className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-[12px] text-amber-900 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+                <span>
+                  <strong>Read-Only Mode:</strong> Your role ({sessionRoleLabel()}) has view access. Proposal content editing and attachment uploads are restricted to Sales, Presales, and Legal roles.
+                </span>
+              </div>
+            )}
+
             <div
               data-testid="top-completion-indicator"
               className="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs space-y-3"
@@ -1097,18 +1108,20 @@ export function ProposalContentPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    aria-label="Save Content"
-                    onClick={() => triggerSave(currentSectionsPayload)}
-                    disabled={saveStatus === 'saving'}
-                    className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
-                  >
-                    <Save className="w-3.5 h-3.5 text-slate-600" />
-                    {saveStatus === 'saving' ? 'Saving...' : 'Save Content'}
-                  </button>
-                </div>
+                {canEdit && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      aria-label="Save Content"
+                      onClick={() => triggerSave(currentSectionsPayload)}
+                      disabled={saveStatus === 'saving'}
+                      className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5 text-slate-600" />
+                      {saveStatus === 'saving' ? 'Saving...' : 'Save Content'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Progress Bar */}
@@ -1160,14 +1173,16 @@ export function ProposalContentPage() {
                       {activeSectionPct}% complete
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={handleInsertExecTemplate}
-                      className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-orange-600" />
-                      Insert Template
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={handleInsertExecTemplate}
+                        className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                        Insert Template
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1185,8 +1200,11 @@ export function ProposalContentPage() {
                     rows={4}
                     value={execSummary.customer_introduction}
                     onChange={(e) => handleExecChange('customer_introduction', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Describe customer identity, company footprint, industry segment, and commercial engagement context..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1204,8 +1222,11 @@ export function ProposalContentPage() {
                     rows={4}
                     value={execSummary.customer_objectives}
                     onChange={(e) => handleExecChange('customer_objectives', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Specify business outcomes, customer expectations, and operational problems to solve..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1223,8 +1244,11 @@ export function ProposalContentPage() {
                     rows={4}
                     value={execSummary.value_proposition}
                     onChange={(e) => handleExecChange('value_proposition', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Explain why Adrenalin is uniquely qualified, key solution differentiators, and strategic benefits..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1242,8 +1266,11 @@ export function ProposalContentPage() {
                     rows={3}
                     value={execSummary.conclusion}
                     onChange={(e) => handleExecChange('conclusion', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Summary of proposed engagement, expected business value, and formal closing statement..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
               </div>
@@ -1278,14 +1305,16 @@ export function ProposalContentPage() {
                       {activeSectionPct}% complete
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={handleInsertConfiguratorSummary}
-                      className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-orange-600" />
-                      Insert summary from Configurator
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={handleInsertConfiguratorSummary}
+                        className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                        Insert summary from Configurator
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1303,8 +1332,11 @@ export function ProposalContentPage() {
                     rows={4}
                     value={scopeOfWork.license}
                     onChange={(e) => handleScopeChange('license', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Licensed products, modules, licensed headcount, deployment model, and contract duration..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1322,8 +1354,11 @@ export function ProposalContentPage() {
                     rows={5}
                     value={scopeOfWork.implementation_plan}
                     onChange={(e) => handleScopeChange('implementation_plan', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Implementation phases, key rollout activities, gateway milestones, and estimated delivery timelines..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1341,8 +1376,11 @@ export function ProposalContentPage() {
                     rows={3}
                     value={scopeOfWork.implementation_approach}
                     onChange={(e) => handleScopeChange('implementation_approach', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Methodology (ARM), project steering committee cadence, and customer counterpart responsibilities..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1360,8 +1398,11 @@ export function ProposalContentPage() {
                     rows={4}
                     value={scopeOfWork.in_scope}
                     onChange={(e) => handleScopeChange('in_scope', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Detail specific deliverables, tasks performed by Adrenalin consultants, and project acceptance criteria..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1379,8 +1420,11 @@ export function ProposalContentPage() {
                     rows={4}
                     value={scopeOfWork.out_of_scope}
                     onChange={(e) => handleScopeChange('out_of_scope', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Explicit exclusions, external dependencies, and operational boundary assumptions..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
               </div>
@@ -1422,7 +1466,8 @@ export function ProposalContentPage() {
                         type="checkbox"
                         checked={customizationIntegration.none_required}
                         onChange={handleToggleNoneRequired}
-                        className="w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500"
+                        disabled={!canEdit}
+                        className="w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500 disabled:opacity-50"
                       />
                       <span>None Required (OOB Standard)</span>
                     </label>
@@ -1458,24 +1503,26 @@ export function ProposalContentPage() {
                       <span className="text-[12px] font-bold text-slate-700">
                         Structured Items ({customizationIntegration.items?.length || 0})
                       </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleAddCustomizationRow('Customization')}
-                          className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5 text-orange-600" />
-                          Add Customization
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAddCustomizationRow('Integration')}
-                          className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5 text-orange-600" />
-                          Add Integration
-                        </button>
-                      </div>
+                      {canEdit && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleAddCustomizationRow('Customization')}
+                            className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5 text-orange-600" />
+                            Add Customization
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAddCustomizationRow('Integration')}
+                            className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5 text-orange-600" />
+                            Add Integration
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     {customizationIntegration.items?.length === 0 ? (
@@ -1507,7 +1554,8 @@ export function ProposalContentPage() {
                                     aria-label="Type"
                                     value={item.type || 'Customization'}
                                     onChange={(e) => handleUpdateItem(idx, 'type', e.target.value)}
-                                    className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[11px] font-semibold text-slate-900"
+                                    disabled={!canEdit}
+                                    className="w-full px-2 py-1 bg-white disabled:bg-slate-50 border border-slate-200 rounded text-[11px] font-semibold text-slate-900"
                                   >
                                     <option value="Customization">Customization</option>
                                     <option value="Integration">Integration</option>
@@ -1521,7 +1569,8 @@ export function ProposalContentPage() {
                                     placeholder="Title..."
                                     value={item.title}
                                     onChange={(e) => handleUpdateItem(idx, 'title', e.target.value)}
-                                    className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[12px] font-semibold text-slate-900"
+                                    disabled={!canEdit}
+                                    className="w-full px-2 py-1 bg-white disabled:bg-slate-50 border border-slate-200 rounded text-[12px] font-semibold text-slate-900"
                                   />
                                 </td>
                                 <td className="p-2">
@@ -1529,7 +1578,8 @@ export function ProposalContentPage() {
                                     aria-label="Module"
                                     value={item.module || ''}
                                     onChange={(e) => handleUpdateItem(idx, 'module', e.target.value)}
-                                    className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[11px] text-slate-800"
+                                    disabled={!canEdit}
+                                    className="w-full px-2 py-1 bg-white disabled:bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-800"
                                   >
                                     {productFamilies.length === 0 ? (
                                       <option value="" disabled>
@@ -1555,7 +1605,8 @@ export function ProposalContentPage() {
                                     type="text"
                                     value={item.system}
                                     onChange={(e) => handleUpdateItem(idx, 'system', e.target.value)}
-                                    className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[11px] text-slate-700"
+                                    disabled={!canEdit}
+                                    className="w-full px-2 py-1 bg-white disabled:bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-700"
                                   />
                                 </td>
                                 <td className="p-2">
@@ -1563,7 +1614,8 @@ export function ProposalContentPage() {
                                     type="text"
                                     value={item.description}
                                     onChange={(e) => handleUpdateItem(idx, 'description', e.target.value)}
-                                    className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[11px] text-slate-600"
+                                    disabled={!canEdit}
+                                    className="w-full px-2 py-1 bg-white disabled:bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-600"
                                   />
                                 </td>
                                 <td className="p-2 text-right">
@@ -1572,7 +1624,8 @@ export function ProposalContentPage() {
                                     min="0"
                                     value={item.effort_days}
                                     onChange={(e) => handleUpdateItem(idx, 'effort_days', parseFloat(e.target.value) || 0)}
-                                    className="w-16 px-1.5 py-1 bg-white border border-slate-200 rounded text-[11px] font-mono font-bold text-right text-slate-900"
+                                    disabled={!canEdit}
+                                    className="w-16 px-1.5 py-1 bg-white disabled:bg-slate-50 border border-slate-200 rounded text-[11px] font-mono font-bold text-right text-slate-900"
                                   />
                                 </td>
                                 <td className="p-2 text-center">
@@ -1580,18 +1633,23 @@ export function ProposalContentPage() {
                                     type="checkbox"
                                     checked={item.chargeable}
                                     onChange={(e) => handleUpdateItem(idx, 'chargeable', e.target.checked)}
+                                    disabled={!canEdit}
                                     className="w-4 h-4 text-orange-600 rounded border-slate-300"
                                   />
                                 </td>
                                 <td className="p-2 text-center">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveItem(idx)}
-                                    className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
-                                    title="Remove item"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  {canEdit ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveItem(idx)}
+                                      className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                                      title="Remove item"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  ) : (
+                                    <span className="text-slate-300">—</span>
+                                  )}
                                 </td>
                               </tr>
                             ))}
@@ -1635,14 +1693,16 @@ export function ProposalContentPage() {
                       {activeSectionPct}% complete
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={handleInsertTermsTemplate}
-                      className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-orange-600" />
-                      Insert Template
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={handleInsertTermsTemplate}
+                        className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                        Insert Template
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1660,8 +1720,11 @@ export function ProposalContentPage() {
                     rows={4}
                     value={termsConditions.commercial_tc}
                     onChange={(e) => handleTermsChange('commercial_tc', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Specify applicable taxes, billing frequency, cloud infrastructure assumptions, and SLA standards..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1684,14 +1747,16 @@ export function ProposalContentPage() {
                       >
                         Current Total: {milestoneSum}% {isMilestoneValid ? '✓ Valid' : '✗ Must equal 100%'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={handleAddMilestone}
-                        className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5 text-orange-600" />
-                        Add Milestone
-                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={handleAddMilestone}
+                          className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5 text-orange-600" />
+                          Add Milestone
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1709,7 +1774,8 @@ export function ProposalContentPage() {
                             placeholder="Milestone description..."
                             value={m.milestone || ''}
                             onChange={(e) => handleUpdateMilestone(idx, 'milestone', e.target.value)}
-                            className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                            disabled={!canEdit}
+                            className="flex-1 px-3 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
                           />
                           <div className="flex items-center gap-1.5 w-28">
                             <input
@@ -1719,18 +1785,23 @@ export function ProposalContentPage() {
                               aria-label="Percentage"
                               value={m.percentage ?? 0}
                               onChange={(e) => handleUpdateMilestone(idx, 'percentage', e.target.value)}
-                              className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-900 font-mono font-bold text-right focus:outline-none focus:border-orange-500 shadow-2xs"
+                              disabled={!canEdit}
+                              className="w-full px-2 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[13px] text-slate-900 font-mono font-bold text-right focus:outline-none focus:border-orange-500 shadow-2xs"
                             />
                             <span className="text-slate-500 font-mono text-[12px] font-semibold">%</span>
                           </div>
-                          <button
-                            type="button"
-                            aria-label="Remove milestone"
-                            onClick={() => handleRemoveMilestone(idx)}
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              aria-label="Remove milestone"
+                              onClick={() => handleRemoveMilestone(idx)}
+                              className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <span className="text-slate-300 w-4 text-center">—</span>
+                          )}
                         </div>
                       ))
                     )}
@@ -1757,8 +1828,11 @@ export function ProposalContentPage() {
                       rows={2}
                       value={termsConditions.payment_terms_text}
                       onChange={(e) => handleTermsChange('payment_terms_text', e.target.value)}
+                      readOnly={!canEdit}
                       placeholder="Invoicing schedule, payment window (e.g. Net 30 days), and wire instructions..."
-                      className="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-[12px] text-slate-800 shadow-2xs"
+                      className={`w-full p-2.5 bg-white border border-slate-300 rounded-lg text-[12px] text-slate-800 shadow-2xs ${
+                        !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                      }`}
                     />
                   </div>
                 </div>
@@ -1780,25 +1854,27 @@ export function ProposalContentPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handlePrefillRateCard}
-                        className="px-2.5 py-1 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
-                        Prefill from Rate Card
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Add Role"
-                        onClick={handleAddCrRole}
-                        className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5 text-orange-600" />
-                        + Role
-                      </button>
-                    </div>
+                    {canEdit && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handlePrefillRateCard}
+                          className="px-2.5 py-1 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                          Prefill from Rate Card
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Add Role"
+                          onClick={handleAddCrRole}
+                          className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5 text-orange-600" />
+                          + Role
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs divide-y divide-slate-100 bg-white">
@@ -1815,7 +1891,8 @@ export function ProposalContentPage() {
                             placeholder="Enter role name..."
                             value={cr.role || ''}
                             onChange={(e) => handleUpdateCrRole(idx, 'role', e.target.value)}
-                            className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[12px] font-semibold text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                            disabled={!canEdit}
+                            className="flex-1 px-3 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[12px] font-semibold text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
                           />
                           <div className="flex items-center gap-1.5 w-36">
                             <input
@@ -1824,18 +1901,23 @@ export function ProposalContentPage() {
                               aria-label="Rate per day"
                               value={cr.rate_per_day ?? 0}
                               onChange={(e) => handleUpdateCrRole(idx, 'rate_per_day', e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
-                              className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-[12px] font-mono font-bold text-right text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                              disabled={!canEdit}
+                              className="w-full px-2 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[12px] font-mono font-bold text-right text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
                             />
                             <span className="text-slate-500 font-mono text-[11px] font-bold">{cr.currency || currency}</span>
                           </div>
-                          <button
-                            type="button"
-                            aria-label="Remove role"
-                            onClick={() => handleRemoveCrRole(idx)}
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              aria-label="Remove role"
+                              onClick={() => handleRemoveCrRole(idx)}
+                              className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <span className="text-slate-300 w-4 text-center">—</span>
+                          )}
                         </div>
                       ))
                     )}
@@ -1860,7 +1942,8 @@ export function ProposalContentPage() {
                           e.target.value === '' ? '' : parseInt(e.target.value, 10) || 0
                         )
                       }
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] font-mono font-bold text-slate-900 shadow-2xs"
+                      disabled={!canEdit}
+                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[13px] font-mono font-bold text-slate-900 shadow-2xs"
                     />
                   </div>
 
@@ -1872,8 +1955,11 @@ export function ProposalContentPage() {
                       rows={2}
                       value={termsConditions.terms_of_proposal}
                       onChange={(e) => handleTermsChange('terms_of_proposal', e.target.value)}
+                      readOnly={!canEdit}
                       placeholder="PO submission terms, Order Acceptance acknowledgment window, and onboarding milestones..."
-                      className="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-[12px] text-slate-800 shadow-2xs"
+                      className={`w-full p-2.5 bg-white border border-slate-300 rounded-lg text-[12px] text-slate-800 shadow-2xs ${
+                        !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                      }`}
                     />
                   </div>
                 </div>
@@ -1911,14 +1997,16 @@ export function ProposalContentPage() {
                       {activeSectionPct}% complete
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={handleInsertFitmentTemplate}
-                      className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-orange-600" />
-                      Insert Template
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={handleInsertFitmentTemplate}
+                        className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                        Insert Template
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1964,8 +2052,11 @@ export function ProposalContentPage() {
                     rows={3}
                     value={fitmentDocument.fitment_text}
                     onChange={(e) => handleFitmentChange('fitment_text', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Summary of functional evaluation, overall fit percentage, and platform compliance..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1978,8 +2069,11 @@ export function ProposalContentPage() {
                     rows={3}
                     value={fitmentDocument.customer_requirements}
                     onChange={(e) => handleFitmentChange('customer_requirements', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="List specific key functional requirements evaluated during pre-sales workshops..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -1992,8 +2086,11 @@ export function ProposalContentPage() {
                     rows={3}
                     value={fitmentDocument.solution_fitment}
                     onChange={(e) => handleFitmentChange('solution_fitment', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Document how proposed modules map to requirements and how any gaps are resolved..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -2006,8 +2103,11 @@ export function ProposalContentPage() {
                     rows={2}
                     value={fitmentDocument.remarks}
                     onChange={(e) => handleFitmentChange('remarks', e.target.value)}
+                    readOnly={!canEdit}
                     placeholder="Security standards, hosting compliance, disaster recovery, and data encryption commitments..."
-                    className="w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 shadow-2xs leading-relaxed"
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 shadow-2xs leading-relaxed ${
+                      !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
+                    }`}
                   />
                 </div>
 
@@ -2024,15 +2124,17 @@ export function ProposalContentPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={isUploading}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      {isUploading ? 'Uploading...' : 'Upload Attachment'}
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        disabled={isUploading}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        {isUploading ? 'Uploading...' : 'Upload Attachment'}
+                      </button>
+                    )}
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -2080,14 +2182,16 @@ export function ProposalContentPage() {
                                 <Download className="w-4 h-4" />
                               </a>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteAttachment(att.id)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
-                              title="Delete attachment"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAttachment(att.id)}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
+                                title="Delete attachment"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}

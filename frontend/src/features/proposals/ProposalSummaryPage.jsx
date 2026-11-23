@@ -43,6 +43,7 @@ import { deserializeBackendProposal, serializeProposalToBackendSchema } from '..
 import { useProposal } from '../../context/ProposalContext'
 import { loadCatalogueMasters } from '../../utils/catalogueLookup'
 import { formatMoney, readCalculationTotals } from '../../utils/calculationView'
+import { canEditConfigurator } from '../../auth/session'
 
 export function ProposalSummaryPage() {
   const {
@@ -57,6 +58,7 @@ export function ProposalSummaryPage() {
   const [searchParams] = useSearchParams()
   const urlProposalId = searchParams?.get('proposalId')
   const effectiveProposalId = urlProposalId || clientInfo?.proposalId || null
+  const canEdit = canEditConfigurator()
 
   const [showDiscounts, setShowDiscounts] = useState(false)
   const [toastMessage, setToastMessage] = useState('')
@@ -399,10 +401,12 @@ export function ProposalSummaryPage() {
                     <span>{isExportingDocx ? 'Exporting…' : 'Export Proposal'}</span>
                   </button>
 
-                  <button type="button" onClick={handleTriggerSave} disabled={isSaving} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-60 cursor-pointer">
-                    <Save className="w-4 h-4 text-slate-600" aria-hidden="true" />
-                    <span>{isSaving ? 'Saving…' : 'Save Proposal'}</span>
-                  </button>
+                  {canEdit && (
+                    <button type="button" onClick={handleTriggerSave} disabled={isSaving} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-60 cursor-pointer">
+                      <Save className="w-4 h-4 text-slate-600" aria-hidden="true" />
+                      <span>{isSaving ? 'Saving…' : 'Save Proposal'}</span>
+                    </button>
+                  )}
 
                   <button type="button" onClick={handleTriggerCalculation} disabled={isCalculating} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg bg-[#0B1528] text-white hover:bg-slate-800 transition-colors shadow-2xs disabled:opacity-60 cursor-pointer" title="Recalculate proposal totals">
                     <RefreshCw className={`w-4 h-4 text-orange-400 ${isCalculating ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -449,10 +453,12 @@ export function ProposalSummaryPage() {
                   <Link to={`/calculator${effectiveProposalId ? `?proposalId=${effectiveProposalId}` : ''}`} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs">
                     <span>Edit Configurator Scope</span>
                   </Link>
-                  <button type="button" onClick={handleTriggerSave} disabled={isSaving} className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[40px] text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white transition-colors shadow-2xs disabled:opacity-60 cursor-pointer">
-                    <Save className="w-4 h-4" aria-hidden="true" />
-                    <span>{isSaving ? 'Saving…' : 'Save Final Proposal Draft'}</span>
-                  </button>
+                  {canEdit && (
+                    <button type="button" onClick={handleTriggerSave} disabled={isSaving} className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[40px] text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white transition-colors shadow-2xs disabled:opacity-60 cursor-pointer">
+                      <Save className="w-4 h-4" aria-hidden="true" />
+                      <span>{isSaving ? 'Saving…' : 'Save Final Proposal Draft'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </>

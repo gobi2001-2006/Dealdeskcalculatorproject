@@ -79,11 +79,11 @@ class _Viewer:
         self.user = db.get(User, user_id) if user_id is not None else None
         self.permissions = user_permissions(db, user_id) if self.user is not None else set()
 
-    def can_decide(self, approval, stage, region: Optional[str]) -> bool:
+    def can_decide(self, approval, stage, region: Optional[str], created_by_user_id: Optional[int] = None) -> bool:
         if self.user is None or approval is None:
             return False
         return decide_problem(approval=approval, stage=stage, region=region, user=self.user,
-                              permissions=self.permissions, role_codes=[]) is None
+                              permissions=self.permissions, role_codes=[], created_by_user_id=created_by_user_id) is None
 
 
 def list_inbox(db: Session, user_id: Optional[int]) -> Dict[str, Any]:
@@ -158,7 +158,7 @@ def list_inbox(db: Session, user_id: Optional[int]) -> Dict[str, Any]:
                 if stage is not None
                 else None
             ),
-            "awaiting_me": stage is not None and viewer.can_decide(approval, stage, region),
+            "awaiting_me": stage is not None and viewer.can_decide(approval, stage, region, proposal.created_by_user_id),
             "created_at": proposal.created_at.isoformat() if proposal.created_at else None,
             "submitted_at": submitted.get(proposal.id),
             "configuration_issues": ([] if stages else [NO_STAGES_ISSUE]) + metrics["configuration_issues"],
@@ -189,5 +189,5 @@ def can_decide_stage(db: Session, proposal_id: int, user_id: Optional[int]) -> D
     return {
         "approval_id": approval.id,
         "stage_label": _stage_label(stage),
-        "can_decide": _Viewer(db, user_id).can_decide(approval, stage, region),
+        "can_decide": _Viewer(db, user_id).can_decide(approval, stage, region, proposal.created_by_user_id),
     }

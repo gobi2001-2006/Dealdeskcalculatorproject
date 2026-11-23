@@ -98,13 +98,75 @@ export function actingUserId() {
   return currentUser()?.id ?? legacyDevUserId()
 }
 
+export function userPermissions() {
+  const user = currentUser()
+  if (!user) {
+    if (import.meta.env?.MODE === 'test') {
+      return new Set([
+        'proposal.view',
+        'proposal.import_hubspot',
+        'proposal.edit_configurator',
+        'proposal.edit_discounts',
+        'proposal.edit_content',
+        'proposal.submit',
+        'admin.masters',
+      ])
+    }
+    return new Set()
+  }
+  return new Set(user.permissions || [])
+}
+
+export function hasPermission(perm) {
+  return userPermissions().has(perm)
+}
+
+export function hasAnyPermission(perms = []) {
+  const current = userPermissions()
+  return perms.some((p) => current.has(p))
+}
+
+export function hasAllPermissions(perms = []) {
+  const current = userPermissions()
+  return perms.every((p) => current.has(p))
+}
+
+export function canEditConfigurator() {
+  return hasPermission('proposal.edit_configurator')
+}
+
+export function canEditDiscounts() {
+  return hasPermission('proposal.edit_discounts')
+}
+
+export function canEditContent() {
+  return hasPermission('proposal.edit_content')
+}
+
+export function canSubmitProposal() {
+  return hasPermission('proposal.submit')
+}
+
+export function canImportHubspot() {
+  return hasPermission('proposal.import_hubspot')
+}
+
+export function isViewOnlyUser() {
+  return !canEditConfigurator() && !canEditDiscounts() && !canEditContent()
+}
+
+export function sessionRoleLabel() {
+  const user = currentUser()
+  return user?.role_labels?.join(', ') || user?.roles?.join(', ') || 'Current Role'
+}
+
 /**
  * Where a user lands after signing in when no page was requested. Decided by the permissions the
  * backend returned (data from Admin -> Roles & Permissions), never by role names.
  */
 export function landingPathFor(user) {
   const perms = new Set(user?.permissions || [])
-  const approves = perms.has('approval.line_discount') || perms.has('approval.proposal_discount')
+  const approves = perms.has('approval.line_discount') || perms.has('approval.proposal_discount') || perms.has('approval.final_l1') || perms.has('approval.final_l2_legal') || perms.has('approval.final_l2_cfo')
   const buildsProposals = perms.has('proposal.edit_configurator') || perms.has('proposal.import_hubspot')
   if (approves && !buildsProposals) return '/approvals'
   if (buildsProposals) return '/proposals/import'

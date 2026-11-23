@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ProposalProvider } from '../context/ProposalContext'
 import { router as appRouterConfig } from '../app/router'
+import { saveSession, clearSession } from '../auth/session'
 import { installFakeApi } from './fixtures/fakeApi'
 import apiClient from '../api/client'
 import * as fx from './fixtures/backendRecords'
@@ -86,12 +87,25 @@ function renderMastersApp(initialEntry = '/catalogue') {
 }
 
 describe('Masters Main Navigation & Secondary Tabs', () => {
-  // The app routes sit behind the sign-in guard: these tests run as an identified development user,
-  // independent of the developer's own frontend/.env.local.
-  afterEach(() => vi.unstubAllEnvs())
+  // The app routes sit behind the sign-in guard: these tests run as an identified user session.
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    clearSession()
+  })
 
   beforeEach(() => {
     vi.stubEnv('VITE_DEALDESK_USER_ID', '1')
+    saveSession({
+      access_token: 'test-token',
+      expires_in: 3600,
+      user: {
+        id: 1,
+        full_name: 'Test Admin',
+        email: 'admin@myadrenalin.com',
+        roles: ['admin'],
+        permissions: ['admin.masters', 'admin.users', 'proposal.view', 'proposal.edit_configurator', 'proposal.pricing', 'approval.view'],
+      },
+    })
     vi.clearAllMocks()
     installFakeApi(apiClient, mockBackendRoutes())
   })

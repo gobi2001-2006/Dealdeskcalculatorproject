@@ -15,7 +15,7 @@ from app.services.permission_service import require_permission
 from app.services.proposal_workflow_service import ProposalWorkflowError
 
 router = APIRouter()
-view_perm = require_permission("proposal.view")
+view_perm = require_permission("proposal.view", allow_bootstrap=True)
 
 
 @router.get("/inbox", summary="Proposals the signed-in user can see, with what awaits them")

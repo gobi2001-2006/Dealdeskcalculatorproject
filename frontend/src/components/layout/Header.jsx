@@ -1,5 +1,6 @@
-import { useLocation, Link } from 'react-router-dom'
-import { Menu, Plus, User } from 'lucide-react'
+import { useLocation, Link, useNavigate } from 'react-router-dom'
+import { Menu, Plus, User, LogOut } from 'lucide-react'
+import { canEditConfigurator, clearSession, currentUser } from '../../auth/session'
 
 const ROUTE_TITLES = {
   '/': 'Product Catalogue',
@@ -27,7 +28,15 @@ const ROUTE_TITLES = {
 
 export function Header({ onMenuClick }) {
   const location = useLocation()
+  const navigate = useNavigate()
   const currentTitle = ROUTE_TITLES[location.pathname] || 'Deal Desk'
+  const user = currentUser()
+  const roleDisplay = user?.role_labels?.join(', ') || user?.roles?.join(', ') || 'Guest'
+
+  const handleLogout = () => {
+    clearSession()
+    navigate('/login')
+  }
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
@@ -53,23 +62,17 @@ export function Header({ onMenuClick }) {
         </div>
       </div>
 
-      {/* Right section: visible DEMO DATA indicator, CTA, user avatar */}
+      {/* Right section: CTA, user avatar, logout */}
       <div className="flex items-center gap-3 sm:gap-4">
-        <div
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs"
-          title="Illustrative presentation demo environment — not connected to production database"
-        >
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
-          <span>DEMO DATA</span>
-        </div>
-
-        <Link
-          to="/calculator"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-700 hover:bg-emerald-800 text-white transition-colors shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-        >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">New Proposal</span>
-        </Link>
+        {canEditConfigurator() && (
+          <Link
+            to="/proposals/import"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-700 hover:bg-emerald-800 text-white transition-colors shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">New Proposal</span>
+          </Link>
+        )}
 
         <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
           <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600">
@@ -77,12 +80,21 @@ export function Header({ onMenuClick }) {
           </div>
           <div className="hidden md:block text-left">
             <div className="text-[11px] font-medium text-slate-800 leading-tight">
-              Commercial Ops
+              {user?.full_name || user?.email || 'Logged In'}
             </div>
             <div className="text-[10px] text-slate-500 leading-tight">
-              Desk Analyst
+              {roleDisplay}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Sign Out"
+            className="ml-2 p-1.5 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition-colors"
+            aria-label="Sign Out"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </header>

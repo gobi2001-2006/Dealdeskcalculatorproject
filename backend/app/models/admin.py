@@ -44,7 +44,7 @@ class Region(Base):
         CheckConstraint("status IN ('active', 'inactive')", name="status_allowed"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    id: Mapped[int] = mapped_column(Integer().with_variant(BigInteger, "postgresql"), Identity(always=False), primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     sub_regions: Mapped[Optional[str]] = mapped_column(Text, nullable=True, comment="Free text, e.g. 'GCC, Levant'")
     business_head_user_id: Mapped[Optional[int]] = mapped_column(
@@ -84,7 +84,7 @@ class ApprovalWorkflowStage(Base):
         CheckConstraint("routing IN ('regional', 'global')", name="routing_allowed"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    id: Mapped[int] = mapped_column(Integer().with_variant(BigInteger, "postgresql"), Identity(always=False), primary_key=True, autoincrement=True)
     stage_code: Mapped[str] = mapped_column(String(50), nullable=False)
     label: Mapped[str] = mapped_column(String(100), nullable=False)
     sub_label: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
@@ -123,7 +123,7 @@ class NotificationRule(Base):
     __tablename__ = "notification_rules"
     __table_args__ = (UniqueConstraint("event_code"),)
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    id: Mapped[int] = mapped_column(Integer().with_variant(BigInteger, "postgresql"), Identity(always=False), primary_key=True, autoincrement=True)
     event_code: Mapped[str] = mapped_column(String(60), nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -147,7 +147,7 @@ class EmailLog(Base):
         Index("ix_email_logs_created_at", "created_at"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    id: Mapped[int] = mapped_column(Integer().with_variant(BigInteger, "postgresql"), Identity(always=False), primary_key=True, autoincrement=True)
     event_code: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
     proposal_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("proposals.id", ondelete="SET NULL"), nullable=True, index=True

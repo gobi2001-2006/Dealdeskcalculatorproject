@@ -407,26 +407,98 @@ def test_docx_generation_with_all_five_content_sections():
 
 
 def test_list_master_roles_endpoint():
-    """Verify GET /api/masters/roles returns distinct active roles from master tables."""
-    from unittest.mock import MagicMock
+    """Verify GET /api/masters/roles returns distinct active roles from master tables for an authorized user."""
+    from datetime import date
+    from decimal import Decimal
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    from app.db.base import Base
+    import app.models  # noqa: F401
+    from app.models import Country, Currency, ServiceRate, User, Role, UserRole, RolePermission
+    from app.services.authentication import hash_password
     from app.db.session import get_db
 
-    mock_db = MagicMock()
-    # Mock ServiceRate query
-    mock_db.query.return_value.filter.return_value.distinct.return_value.all.return_value = [
-        ("Functional Consultant",),
-        ("Technical Consultant",),
-    ]
-    # Mock Role query
-    role_obj = MagicMock()
-    role_obj.id = 1
-    role_obj.code = "admin"
-    role_obj.name = "System Administrator"
-    mock_db.query.return_value.all.return_value = [role_obj]
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    db = Session()
 
-    app.dependency_overrides[get_db] = lambda: mock_db
+    curr = Currency(id=1, code="USD", name="US Dollar", symbol="$", decimal_places=2, status="active")
+    country = Country(id=1, name="United States", iso_code="US", currency_id=1, valid_from=date(2026, 1, 1), status="active")
+    db.add_all([curr, country])
+    db.flush()
+
+    # User role with only the single permission required to read master roles: "proposal.view"
+    role = Role(id=1, code="ccxo", name="CCXO")
+    admin_role = Role(id=2, code="admin", name="System Administrator")
+    db.add_all([role, admin_role])
+    db.flush()
+    db.add(RolePermission(role_id=role.id, permission_code="proposal.view"))
+
+    test_pwd = "Viewer-Password-123!"
+    user = User(
+        id=1,
+        email="viewer@adrenalin.test",
+        full_name="Proposal Viewer",
+        password_hash=hash_password(test_pwd),
+        is_active=True,
+    )
+    admin_user = User(
+        id=2,
+        email="admin@adrenalin.test",
+        full_name="System Administrator",
+        password_hash=hash_password(test_pwd),
+        is_active=True,
+    )
+    db.add_all([user, admin_user])
+    db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role.id))
+    db.add(UserRole(user_id=admin_user.id, role_id=admin_role.id))
+
+    db.add(ServiceRate(
+        id=1,
+        role_name="Functional Consultant",
+        country_id=1,
+        currency_id=1,
+        hourly_rate=Decimal("100.00"),
+        valid_from=date(2026, 1, 1),
+        status="active",
+    ))
+    db.add(ServiceRate(
+        id=2,
+        role_name="Technical Consultant",
+        country_id=1,
+        currency_id=1,
+        hourly_rate=Decimal("120.00"),
+        valid_from=date(2026, 1, 1),
+        status="active",
+    ))
+    db.commit()
+
+    from app.main import app as fastapi_app
+
+    def override_db():
+        s = Session()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    fastapi_app.dependency_overrides[get_db] = override_db
     try:
-        resp = client.get("/api/masters/roles")
+        # Unauthenticated request is rejected with 401
+        unauth_resp = client.get("/api/masters/roles")
+        assert unauth_resp.status_code == 401
+
+        # Authenticate using existing test login endpoint
+        login_resp = client.post("/api/auth/login", json={"email": "viewer@adrenalin.test", "password": test_pwd})
+        assert login_resp.status_code == 200
+        token = login_resp.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # Authorized user holding proposal.view can retrieve roles
+        resp = client.get("/api/masters/roles", headers=headers)
         assert resp.status_code == 200
         data = resp.json()
         assert isinstance(data, list)
@@ -434,4 +506,70 @@ def test_list_master_roles_endpoint():
         assert "Functional Consultant" in names
         assert "System Administrator" in names
     finally:
-        app.dependency_overrides.pop(get_db, None)
+        fastapi_app.dependency_overrides.pop(get_db, None)
+        db.close()
+
+
+def test_hubspot_deals_configured_auth_required(monkeypatch):
+    """When HubSpot is configured, endpoints require authenticated session."""
+    monkeypatch.setenv("HUBSPOT_ACCESS_TOKEN", "pat-na1-test-token-12345")
+
+    resp = client.get("/api/integrations/hubspot/deals")
+    assert resp.status_code == 401
+    assert "Authentication required" in resp.json()["detail"]
+
+
+def test_hubspot_stage_resolution_and_p3(monkeypatch):
+    """Stage labels come from HubSpot pipeline metadata; eligibility from HUBSPOT_IMPORT_STAGE_IDS."""
+    from app.services.hubspot_service import RealHubSpotProvider
+
+    pipelines = {
+        "default": {"label": "Net New Pipeline", "stages": {
+            "appointmentscheduled": {"label": "P0 - MQL / Meeting Scheduled", "is_closed": False, "probability": 0.05},
+            "decisionmakerboughtin": {"label": "P3 - Commercials (Internal Approval)", "is_closed": False, "probability": 0.6},
+            "closedlost": {"label": "P8 - Closed Lost", "is_closed": True, "probability": 0.0},
+        }},
+        "2152825589": {"label": "PSU Pipeline", "stages": {
+            "3425479383": {"label": "P3 - Bid/No-Bid Approved ( Internal Approvals)", "is_closed": False, "probability": 0.6},
+        }},
+    }
+    # No live network calls: pipeline metadata is injected.
+    monkeypatch.setattr(RealHubSpotProvider, "pipelines", lambda self: pipelines)
+    provider = RealHubSpotProvider()
+
+    # Without configuration, eligibility is not decided.
+    monkeypatch.delenv("HUBSPOT_IMPORT_STAGE_IDS", raising=False)
+    assert provider.resolve_stage_info("default", "decisionmakerboughtin")[2] is None
+
+    monkeypatch.setenv("HUBSPOT_IMPORT_STAGE_IDS", "decisionmakerboughtin,3425479383")
+
+    pipe_label, stage_label, eligible = provider.resolve_stage_info("default", "decisionmakerboughtin")
+    assert pipe_label == "Net New Pipeline"
+    assert stage_label == "P3 - Commercials (Internal Approval)"
+    assert eligible is True
+
+    pipe_label, stage_label, eligible = provider.resolve_stage_info("2152825589", "3425479383")
+    assert pipe_label == "PSU Pipeline"
+    assert eligible is True
+
+    pipe_label, stage_label, eligible = provider.resolve_stage_info("default", "appointmentscheduled")
+    assert stage_label == "P0 - MQL / Meeting Scheduled"
+    assert eligible is False
+
+    # Closed-lost stages are found from HubSpot's own stage metadata.
+    assert provider._lost_stage_ids() == ["closedlost"]
+
+
+def test_hubspot_mock_deal_properties():
+    """Verify MockHubSpotProvider returns consistent properties matching live schema."""
+    from app.services.hubspot_service import MockHubSpotProvider
+
+    provider = MockHubSpotProvider()
+    deal = provider.fetch_deal("HS-1001")
+    assert deal["hubspot_deal_id"] == "HS-1001"
+    assert "stage_id" in deal
+    assert "pipeline" in deal
+    assert "is_p3_eligible" in deal
+    assert "productsolutions" in deal
+    assert "hosting_model" in deal
+    assert isinstance(deal["products"], list)

@@ -186,6 +186,37 @@ def require_permission(permission: str, allow_bootstrap: bool = False):
     return dependency
 
 
+def require_any_permission(*permissions: str, allow_bootstrap: bool = False):
+    """FastAPI dependency: the acting user must hold at least one of the listed permissions."""
+    for p in permissions:
+        if p not in PERMISSION_CODES:
+            raise ValueError(f"Unknown permission {p}")
+
+    def dependency(
+        acting_user_id: Optional[int] = Depends(get_acting_user_id),
+        db: Session = Depends(get_db),
+    ) -> Optional[int]:
+        if allow_bootstrap and not any_admin_assigned(db):
+            return acting_user_id
+        if acting_user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication required. Please sign in or provide valid credentials.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        _active_user(db, acting_user_id)
+        perms = user_permissions(db, acting_user_id)
+        if not any(p in perms for p in permissions):
+            perm_str = " or ".join(f"'{p}'" for p in permissions)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"You do not have any of the required permissions: {perm_str}.",
+            )
+        return acting_user_id
+
+    return dependency
+
+
 def assert_user_permission(db: Session, user_id: Optional[int], permission: str) -> None:
     """Service-level check used inside workflow endpoints (raises PermissionDenied)."""
     if user_id is None:

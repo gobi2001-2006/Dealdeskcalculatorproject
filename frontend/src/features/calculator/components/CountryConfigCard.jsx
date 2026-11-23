@@ -24,6 +24,7 @@ export function CountryConfigCard({
   onUpdateCountry,
   onRemoveCountry,
   masters = null,
+  readOnly = false,
 }) {
   const [termError, setTermError] = useState('')
 
@@ -249,7 +250,7 @@ export function CountryConfigCard({
 
         {/* Header Right Actions */}
         <div className="flex items-center gap-2">
-          {canRemove && (
+          {canRemove && !readOnly && (
             <button
               type="button"
               onClick={onRemoveCountry}
@@ -281,7 +282,8 @@ export function CountryConfigCard({
               id={`country-select-${countryConfig.id}`}
               value={countryConfig.countryId ?? ''}
               onChange={(e) => handleCountryChange(e.target.value)}
-              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
+              disabled={readOnly}
+              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
             >
               <option value="">{countryList.length ? '-- Select country --' : '-- No countries loaded --'}</option>
               {countryList.map((c) => {
@@ -309,7 +311,8 @@ export function CountryConfigCard({
               id={`tier-select-${countryConfig.id}`}
               value={countryConfig.pricingTierId ?? ''}
               onChange={(e) => handleTierChange(e.target.value)}
-              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
+              disabled={readOnly}
+              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
             >
               <option value="">{tierList.length ? '-- Select tier --' : '-- No tiers loaded --'}</option>
               {tierList.map((tier) => (
@@ -334,7 +337,8 @@ export function CountryConfigCard({
               id={`deployment-select-${countryConfig.id}`}
               value={countryConfig.deploymentModelId ?? ''}
               onChange={(e) => handleDeploymentChange(e.target.value)}
-              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
+              disabled={readOnly}
+              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
             >
               <option value="">{deploymentList.length ? '-- Select deployment --' : '-- None loaded --'}</option>
               {deploymentList.map((dep) => (
@@ -359,7 +363,8 @@ export function CountryConfigCard({
               id={`pricing-model-select-${countryConfig.id}`}
               value={countryConfig.pricingModelId ?? ''}
               onChange={(e) => handlePricingModelChange(e.target.value)}
-              className={`w-full h-10 px-3.5 text-[14px] rounded-lg border bg-white text-slate-900 focus:outline-none focus:ring-2 font-medium transition-colors ${
+              disabled={readOnly}
+              className={`w-full h-10 px-3.5 text-[14px] rounded-lg border bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:ring-2 font-medium transition-colors ${
                 pricingModelError
                   ? 'border-rose-400 focus:ring-rose-200'
                   : 'border-slate-300 focus:border-orange-500 focus:ring-orange-100'
@@ -411,7 +416,8 @@ export function CountryConfigCard({
               step="1"
               value={countryConfig.contractYears}
               onChange={(e) => handleTermChange(e.target.value)}
-              className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white text-slate-900 font-mono focus:outline-none focus:ring-2 ${
+              disabled={readOnly}
+              className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono focus:outline-none focus:ring-2 ${
                 termError
                   ? 'border-rose-400 focus:ring-rose-200'
                   : 'border-slate-300 focus:border-orange-500 focus:ring-orange-100'
@@ -458,7 +464,8 @@ export function CountryConfigCard({
                   })),
                 })
               }}
-              className="w-40 h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-right shadow-2xs"
+              disabled={readOnly}
+              className="w-40 h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-right shadow-2xs"
             />
             <span className="text-[12px] font-semibold text-slate-600 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 shadow-2xs">
               {volumeLabel.unit}
@@ -481,7 +488,7 @@ export function CountryConfigCard({
           </div>
 
           {/* Add Family Dropdown Selector */}
-          {availableFamiliesToAdd.length > 0 && (
+          {availableFamiliesToAdd.length > 0 && !readOnly && (
             <div className="flex items-center gap-2">
               <label
                 htmlFor={`add-family-select-${countryConfig.id}`}
@@ -496,7 +503,7 @@ export function CountryConfigCard({
                   handleAddFamily(e.target.value)
                   e.target.value = ''
                 }}
-                className="h-9 px-3.5 text-[12px] rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold focus:outline-none focus:border-orange-500 shadow-2xs hover:bg-slate-50 transition-colors"
+                className="h-9 px-3.5 text-[12px] rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold focus:outline-none focus:border-orange-500 shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 <option value="" disabled>
                   + Add Product Family...
@@ -514,7 +521,7 @@ export function CountryConfigCard({
         {/* Empty Families Fallback */}
         {(countryConfig.families || []).length === 0 ? (
           <div className="py-6 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 text-center text-xs font-medium text-slate-500">
-            Add Product Family
+            {readOnly ? 'No product families configured' : 'Add Product Family'}
           </div>
         ) : (
           <div className="space-y-4">
@@ -529,6 +536,7 @@ export function CountryConfigCard({
                 pricingModelId={countryConfig.pricingModelId}
                 currencyCode={countryCurrencyCode}
                 currencySymbol={countryCurrencySymbol}
+                readOnly={readOnly}
                 onPackUnitChange={handlePackUnitChange}
                 onUpdateFamily={handleUpdateFamily}
                 onRemoveFamily={() => handleRemoveFamily(familyConfig.id)}
@@ -547,6 +555,7 @@ export function CountryConfigCard({
           currency={countryCurrencyCode}
           currencySymbol={countryCurrencySymbol}
           serviceLines={countryConfig.serviceLines || []}
+          readOnly={readOnly}
           onUpdateServiceLines={handleUpdateServiceLines}
           serviceRates={serviceRatesList}
         />

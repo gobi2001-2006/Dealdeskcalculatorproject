@@ -19,6 +19,7 @@ vi.mock('../api/hubspotApi', () => ({
   searchHubspotDeals: vi.fn(),
   getHubspotDealDetails: vi.fn(),
   importHubspotDeal: vi.fn(),
+  getHubspotFieldOptions: vi.fn().mockResolvedValue({}),
 }))
 
 vi.mock('../api/proposalsApi', () => ({

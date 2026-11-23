@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.services.permission_service import get_acting_user_id
+from app.services.permission_service import get_acting_user_id, require_permission
 from app.schemas.proposals import (
     BasePricingRequest,
     CalculationRequest,
@@ -79,6 +79,12 @@ from app.services.pricing_engine import (
 
 router = APIRouter()
 
+view_perm = require_permission("proposal.view", allow_bootstrap=True)
+edit_config_perm = require_permission("proposal.edit_configurator", allow_bootstrap=True)
+edit_content_perm = require_permission("proposal.edit_content", allow_bootstrap=True)
+submit_perm = require_permission("proposal.submit", allow_bootstrap=True)
+history_perm = require_permission("approval.view_history", allow_bootstrap=True)
+
 
 # ---------------------------------------------------------------------------
 # 1. List proposals
@@ -90,6 +96,7 @@ router = APIRouter()
 )
 def list_proposals_endpoint(
     *,
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(100, ge=1, le=500, description="Maximum number of records to return"),
@@ -127,10 +134,13 @@ def list_proposals_endpoint(
 )
 def create_proposal_endpoint(
     *,
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
     payload: ProposalCreate,
 ):
     try:
+        if payload.created_by_user_id is None and user_id is not None:
+            payload.created_by_user_id = user_id
         return create_proposal(db=db, data=payload)
     except DealNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -152,6 +162,7 @@ def create_proposal_endpoint(
 )
 def get_proposal_endpoint(
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     proposal = get_proposal(db=db, proposal_id=proposal_id)
@@ -174,6 +185,7 @@ def get_proposal_endpoint(
 def update_proposal_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
     payload: ProposalUpdate,
 ):
@@ -209,6 +221,7 @@ def update_proposal_endpoint(
 def add_proposal_country_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
     payload: ProposalCountryCreate,
 ):
@@ -248,6 +261,7 @@ def add_proposal_country_endpoint(
 def add_proposal_line_item_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
     payload: ProposalLineItemCreate,
 ):
@@ -277,6 +291,7 @@ def update_proposal_line_item_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     line_item_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
     payload: ProposalLineItemUpdate,
 ):
@@ -310,6 +325,7 @@ def delete_proposal_line_item_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     line_item_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
 ):
     try:
@@ -345,6 +361,7 @@ def delete_proposal_line_item_endpoint(
 def add_proposal_service_line_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
     payload: ProposalServiceLineCreate,
 ):
@@ -380,6 +397,7 @@ def update_proposal_country_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     proposal_country_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
     payload: ProposalCountryUpdate,
 ):
@@ -400,6 +418,7 @@ def delete_proposal_country_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     proposal_country_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
 ):
     try:
@@ -417,6 +436,7 @@ def update_proposal_service_line_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     service_line_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
     payload: ProposalServiceLineUpdate,
 ):
@@ -437,6 +457,7 @@ def delete_proposal_service_line_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     service_line_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
 ):
     try:
@@ -511,6 +532,7 @@ def _run_pricing(call):
 def calculate_proposal_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
     payload: CalculationRequest,
 ):
@@ -522,7 +544,7 @@ def calculate_proposal_endpoint(
         product_discounts=payload.product_subscription_discounts or {},
         product_service_discounts=payload.product_service_discounts or {},
         default_hours_per_day=payload.default_hours_per_day,
-        user_id=payload.calculated_by_user_id,
+        user_id=payload.calculated_by_user_id or user_id,
         contract_term_months=payload.contract_term_months,
     ))
 
@@ -541,6 +563,7 @@ def calculate_proposal_endpoint(
 def calculate_base_pricing_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
     payload: BasePricingRequest,
 ):
@@ -571,6 +594,7 @@ def calculate_base_pricing_endpoint(
 def get_latest_calculation_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/calculations/latest"""
@@ -604,6 +628,7 @@ def export_proposal_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
     format: str = Query("docx", description="Export format: 'docx' or 'pdf'"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/export?format=docx|pdf"""
@@ -672,6 +697,7 @@ def export_proposal_endpoint(
 def get_proposal_commercials_for_export_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/export/commercials"""
@@ -704,6 +730,7 @@ def get_proposal_commercials_for_export_endpoint(
 def get_proposal_content_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/content"""
@@ -727,6 +754,7 @@ def update_proposal_content_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
     payload: dict,
+    user_id: Optional[int] = Depends(edit_content_perm),
     db: Session = Depends(get_db),
 ):
     """PUT /api/proposals/{proposal_id}/content"""
@@ -752,6 +780,7 @@ async def upload_proposal_attachment_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
     file: UploadFile = File(...),
+    user_id: Optional[int] = Depends(edit_content_perm),
     db: Session = Depends(get_db),
 ):
     """POST /api/proposals/{proposal_id}/attachments"""
@@ -781,6 +810,7 @@ async def upload_proposal_attachment_endpoint(
 def list_proposal_attachments_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/attachments"""
@@ -804,6 +834,7 @@ def download_proposal_attachment_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
     document_id: int = Path(..., gt=0, description="Attachment document ID"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/attachments/{document_id}"""
@@ -837,6 +868,7 @@ def delete_proposal_attachment_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
     document_id: int = Path(..., gt=0, description="Attachment document ID"),
+    user_id: Optional[int] = Depends(edit_content_perm),
     db: Session = Depends(get_db),
 ):
     """DELETE /api/proposals/{proposal_id}/attachments/{document_id}"""
@@ -859,6 +891,7 @@ def delete_proposal_attachment_endpoint(
 def get_proposal_readiness_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/readiness"""
@@ -881,6 +914,7 @@ def get_proposal_readiness_endpoint(
 def get_proposal_approval_route_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/approval-route"""
@@ -904,6 +938,7 @@ def submit_proposal_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
     payload: dict = {},
+    user_id: Optional[int] = Depends(submit_perm),
     header_user_id: Optional[int] = Depends(get_acting_user_id),
     db: Session = Depends(get_db),
 ):
@@ -919,13 +954,19 @@ def submit_proposal_endpoint(
         assert_can_submit,
         submit_proposal_for_approval,
     )
-    if header_user_id is not None:
-        try:
-            assert_can_submit(proposal_id, header_user_id, db)
-        except PermissionDenied as exc:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    effective_user_id = user_id or header_user_id
+    if effective_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to submit proposal.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     try:
-        acting_user_id = header_user_id or payload.get("acting_user_id", 1)
+        assert_can_submit(proposal_id, effective_user_id, db)
+    except PermissionDenied as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    try:
+        acting_user_id = effective_user_id
         notes = payload.get("notes", "")
         return submit_proposal_for_approval(
             proposal_id=proposal_id,
@@ -951,6 +992,7 @@ def submit_proposal_endpoint(
 def get_proposal_activity_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
+    user_id: Optional[int] = Depends(history_perm),
     db: Session = Depends(get_db),
 ):
     """GET /api/proposals/{proposal_id}/activity"""
@@ -989,15 +1031,20 @@ def record_approval_decision_endpoint(
         assert_can_decide,
         decide_proposal_approval,
     )
-    if header_user_id is not None:
-        try:
-            assert_can_decide(proposal_id, approval_id, header_user_id, db)
-        except PermissionDenied as exc:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    if header_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to record an approval decision.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        assert_can_decide(proposal_id, approval_id, header_user_id, db)
+    except PermissionDenied as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
     try:
         decision = payload.get("decision", "approved")
         notes = payload.get("notes", "")
-        acting_user_id = header_user_id or payload.get("acting_user_id", 1)
+        acting_user_id = header_user_id
         return decide_proposal_approval(
             proposal_id=proposal_id,
             approval_id=approval_id,
@@ -1024,13 +1071,34 @@ def recall_proposal_endpoint(
     db: Session = Depends(get_db),
 ):
     """POST /api/proposals/{proposal_id}/recall"""
+    if header_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to recall proposal.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    from app.services.permission_service import PermissionDenied
     from app.services.proposal_workflow_service import (
         ProposalWorkflowError,
+        assert_can_submit,
+        get_proposal,
         recall_proposal_submission,
     )
     try:
+        assert_can_submit(proposal_id, header_user_id, db)
+    except PermissionDenied as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+
+    target_prop = get_proposal(db=db, proposal_id=proposal_id)
+    if target_prop is not None and target_prop.created_by_user_id is not None:
+        if target_prop.created_by_user_id != header_user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the proposal submitter can recall this proposal.",
+            )
+    try:
         reason = payload.get("reason", "Recalled by author")
-        acting_user_id = header_user_id or payload.get("acting_user_id", 1)
+        acting_user_id = header_user_id
         return recall_proposal_submission(
             proposal_id=proposal_id,
             acting_user_id=acting_user_id,

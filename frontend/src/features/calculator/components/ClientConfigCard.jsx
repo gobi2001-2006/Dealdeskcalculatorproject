@@ -7,6 +7,7 @@ export function ClientConfigCard({
   customers = [],
   currencies = [],
   onSelectCustomerTier = null,
+  readOnly = false,
 }) {
   // Only saved currency records; nothing is pre-selected on the user's behalf.
   const currencyList = currencies
@@ -91,7 +92,8 @@ export function ClientConfigCard({
                 aria-label="Select Existing Customer"
                 value={clientInfo.customerId || ''}
                 onChange={(e) => handleCustomerSelect(e.target.value)}
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-slate-50 text-slate-800 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
+                disabled={readOnly}
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-slate-50 text-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
               >
                 <option value="">-- Choose Existing or Enter Name --</option>
                 {customers.map((c) => (
@@ -121,8 +123,9 @@ export function ClientConfigCard({
                   onChangeClientInfo('customerId', null)
                   onChangeClientInfo('dealId', null)
                 }}
+                disabled={readOnly}
                 placeholder="Enter client name"
-                className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white text-slate-900 focus:outline-none focus:ring-2 ${
+                className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:ring-2 ${
                   errors.clientName
                     ? 'border-rose-400 focus:ring-rose-200'
                     : 'border-slate-300 focus:border-orange-500 focus:ring-orange-100'
@@ -156,8 +159,9 @@ export function ClientConfigCard({
                 type="text"
                 value={clientInfo.dealCode}
                 onChange={(e) => onChangeClientInfo('dealCode', e.target.value)}
+                disabled={readOnly}
                 placeholder="Enter deal code"
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
               />
             </div>
 
@@ -175,7 +179,8 @@ export function ClientConfigCard({
                 id="reporting-currency-select"
                 value={selectedCurrencyObj?.id || ''}
                 onChange={(e) => handleCurrencySelect(e.target.value)}
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium"
+                disabled={readOnly}
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium"
               >
                 <option value="">
                   {currencyList.length === 0 ? '-- No currencies loaded --' : '-- Select currency --'}
@@ -205,8 +210,9 @@ export function ClientConfigCard({
                 type="text"
                 value={clientInfo.clientName}
                 onChange={(e) => onChangeClientInfo('clientName', e.target.value)}
+                disabled={readOnly}
                 placeholder="Enter client name"
-                className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white text-slate-900 focus:outline-none focus:ring-2 ${
+                className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:ring-2 ${
                   errors.clientName
                     ? 'border-rose-400 focus:ring-rose-200'
                     : 'border-slate-300 focus:border-orange-500 focus:ring-orange-100'
@@ -240,8 +246,9 @@ export function ClientConfigCard({
                 type="text"
                 value={clientInfo.dealCode}
                 onChange={(e) => onChangeClientInfo('dealCode', e.target.value)}
+                disabled={readOnly}
                 placeholder="Enter deal code"
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
               />
             </div>
 
@@ -259,7 +266,8 @@ export function ClientConfigCard({
                 id="reporting-currency-select"
                 value={selectedCurrencyObj?.id || ''}
                 onChange={(e) => handleCurrencySelect(e.target.value)}
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium"
+                disabled={readOnly}
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium"
               >
                 <option value="">
                   {currencyList.length === 0 ? '-- No currencies loaded --' : '-- Select currency --'}
@@ -309,6 +317,122 @@ export function ClientConfigCard({
             )}
           </div>
         </div>
+
+        {/* HubSpot CRM Synchronized Parameters */}
+        {clientInfo.hubspot && (
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[12px] font-bold text-slate-900">
+                  HubSpot CRM Synchronized Deal #{clientInfo.hubspot.hubspot_deal_id}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase tracking-wider">
+                  CRM Sourced
+                </span>
+              </div>
+              {clientInfo.hubspot.imported_at && (
+                <span className="text-[11px] text-slate-500">
+                  Imported {clientInfo.hubspot.imported_at} {clientInfo.hubspot.imported_by ? `by ${clientInfo.hubspot.imported_by}` : ''}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-[12px]">
+              <div>
+                <span className="text-slate-400 text-[11px] block">Pipeline &amp; Stage</span>
+                <span className="font-semibold text-slate-800">
+                  {clientInfo.hubspot.stage || clientInfo.hubspot.pipeline || '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 text-[11px] block">Hosting Model</span>
+                <span className="font-semibold text-slate-800">
+                  {clientInfo.hubspot.hosting_model || '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 text-[11px] block">Product Solutions</span>
+                <span className="font-semibold text-slate-800">
+                  {clientInfo.hubspot.productsolutions || '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 text-[11px] block">CRM Deal Currency</span>
+                <span className="font-mono font-semibold text-slate-800">
+                  {clientInfo.hubspot.currency || '—'}
+                </span>
+              </div>
+            </div>
+
+            {/* CRM Commercial Reference Benchmarks */}
+            {(clientInfo.hubspot.tcv != null || clientInfo.hubspot.acv != null || clientInfo.hubspot.arr != null) && (
+              <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    CRM Commercial Reference Benchmarks
+                  </span>
+                  <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">
+                    Reference Only — Pricing is Engine-Calculated
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[12px]">
+                  <div className="bg-slate-50 p-2 rounded border border-slate-100">
+                    <span className="text-slate-400 text-[10px] block font-semibold uppercase">CRM Target TCV</span>
+                    <span className="font-mono font-bold text-slate-800 text-[13px]">
+                      {clientInfo.hubspot.tcv != null ? `${clientInfo.hubspot.currency || ''} ${Number(clientInfo.hubspot.tcv).toLocaleString()}` : '—'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-50 p-2 rounded border border-slate-100">
+                    <span className="text-slate-400 text-[10px] block font-semibold uppercase">CRM Target ACV</span>
+                    <span className="font-mono font-bold text-slate-800 text-[13px]">
+                      {clientInfo.hubspot.acv != null ? `${clientInfo.hubspot.currency || ''} ${Number(clientInfo.hubspot.acv).toLocaleString()}` : '—'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-50 p-2 rounded border border-slate-100">
+                    <span className="text-slate-400 text-[10px] block font-semibold uppercase">CRM ARR</span>
+                    <span className="font-mono font-bold text-slate-800 text-[13px]">
+                      {clientInfo.hubspot.arr != null ? `${clientInfo.hubspot.currency || ''} ${Number(clientInfo.hubspot.arr).toLocaleString()}` : '—'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Validation Notice if CRM Record is Missing Headcount */}
+            {!clientInfo.hubspot.company_headcount_segment && !clientInfo.hubspot.headcount && (
+              <div className="flex items-center gap-2 text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200/80 rounded px-2.5 py-1.5">
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>
+                  <strong>CRM Data Notice:</strong> Headcount segment was not specified in HubSpot deal properties. Please verify and enter target deployment volume below.
+                </span>
+              </div>
+            )}
+
+            {/* Notice if CRM Product Solution Requires Catalogue Mapping */}
+            {clientInfo.hubspot.productsolutions && !clientInfo.hubspot.product_families?.length && (
+              <div className="flex items-center gap-2 text-[11px] text-blue-800 bg-blue-50/80 border border-blue-200/80 rounded px-2.5 py-1.5">
+                <AlertCircle className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span>
+                  <strong>Catalogue Assignment:</strong> CRM Solution '{clientInfo.hubspot.productsolutions}' is not directly mapped to a Deal Desk package. Select product lines in the configurator below.
+                </span>
+              </div>
+            )}
+
+            {clientInfo.hubspot.contacts && clientInfo.hubspot.contacts.length > 0 && (
+              <div className="pt-2 border-t border-slate-200/60 flex items-center gap-2 flex-wrap text-[11px]">
+                <span className="text-slate-500 font-medium">CRM Associated Contacts:</span>
+                {clientInfo.hubspot.contacts.map((c, idx) => (
+                  <span key={c.id || idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                    <strong>{c.name}</strong>
+                    {c.email && <span className="text-slate-400">({c.email})</span>}
+                    {c.is_primary && <span className="text-orange-600 font-bold ml-0.5 text-[9px] uppercase">Primary</span>}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Internal Deal Notes */}
         <div>

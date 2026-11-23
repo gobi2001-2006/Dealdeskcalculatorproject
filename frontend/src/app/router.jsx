@@ -19,7 +19,7 @@ import { RequireAuth } from '../features/auth/RequireAuth'
 export const appRoutes = [
   {
     path: '/',
-    element: <Navigate to="/catalogue" replace />,
+    element: <Navigate to="/login" replace />,
   },
   {
     path: '/dashboard',

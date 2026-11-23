@@ -59,9 +59,10 @@ class Customer(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     code: Mapped[str] = mapped_column(
         String(50),
@@ -134,9 +135,10 @@ class Deal(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     code: Mapped[str] = mapped_column(
         String(50),
@@ -212,9 +214,10 @@ class Proposal(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     code: Mapped[str] = mapped_column(
         String(50),
@@ -304,9 +307,10 @@ class ProposalContact(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     proposal_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -372,9 +376,10 @@ class ProposalVersion(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     proposal_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -488,9 +493,10 @@ class ProposalCountry(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     proposal_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -597,9 +603,10 @@ class ProposalLineItem(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     proposal_version_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -717,9 +724,10 @@ class ProposalServiceLine(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     proposal_version_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -804,9 +812,10 @@ class CalculationSnapshot(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     proposal_version_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -864,9 +873,10 @@ class ProposalContent(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     proposal_version_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -917,9 +927,10 @@ class Approval(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     proposal_version_id: Mapped[int] = mapped_column(
         BigInteger,

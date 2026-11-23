@@ -16,6 +16,7 @@ export function CommercialSummaryCard({
   calculationSnapshot = null,
   isSaving = false,
   isCalculating = false,
+  canEdit = true,
   onSavePrototype,
   onRecalculate = null,
 }) {
@@ -164,6 +165,46 @@ export function CommercialSummaryCard({
         </div>
       </div>
 
+      {/* CRM Reference Comparison (when deal is imported from HubSpot) */}
+      {clientInfo?.hubspot && (clientInfo.hubspot.tcv != null || clientInfo.hubspot.acv != null) && (
+        <div className="pt-3 border-t border-slate-800 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+              CRM Benchmarks Comparison
+            </span>
+            <span className="text-[9px] bg-slate-800 text-slate-400 border border-slate-700 px-1.5 py-0.5 rounded">
+              Ref Only
+            </span>
+          </div>
+          <div className="space-y-1.5 text-[11px] bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 font-mono">
+            {clientInfo.hubspot.acv != null && (
+              <div className="flex items-center justify-between text-slate-300">
+                <span className="text-slate-400 font-sans">CRM Target ACV:</span>
+                <span>{clientInfo.hubspot.currency || repCurrency} {Number(clientInfo.hubspot.acv).toLocaleString()}</span>
+              </div>
+            )}
+            {clientInfo.hubspot.tcv != null && (
+              <div className="flex items-center justify-between text-slate-300">
+                <span className="text-slate-400 font-sans">CRM Target TCV:</span>
+                <span>{clientInfo.hubspot.currency || repCurrency} {Number(clientInfo.hubspot.tcv).toLocaleString()}</span>
+              </div>
+            )}
+            {hasCalculation && clientInfo.hubspot.tcv != null && (
+              <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
+                <span className="text-slate-400 font-sans">TCV Variance:</span>
+                <span className={Number(totals.totalRevenue) - Number(clientInfo.hubspot.tcv) >= 0 ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>
+                  {Number(totals.totalRevenue) - Number(clientInfo.hubspot.tcv) >= 0 ? '+' : ''}
+                  {formatMoney(Number(totals.totalRevenue) - Number(clientInfo.hubspot.tcv), repCurrency)}
+                </span>
+              </div>
+            )}
+          </div>
+          <p className="text-[9px] text-slate-500 italic">
+            CRM metrics are for comparison only and do not alter calculated proposal prices.
+          </p>
+        </div>
+      )}
+
       {/* Financial Disclaimer */}
       <p className="text-[10px] text-slate-500 italic leading-relaxed pt-2 border-t border-slate-800">
         All totals and margins reflect the latest calculated snapshot.
@@ -171,26 +212,32 @@ export function CommercialSummaryCard({
 
       {/* Action Buttons */}
       <div className="space-y-2.5 pt-2 border-t border-slate-800">
-        <button
-          type="button"
-          onClick={onSavePrototype}
-          disabled={isSaving || isCalculating}
-          className="w-full inline-flex items-center justify-center gap-2 py-2.5 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 disabled:opacity-60 disabled:cursor-not-allowed text-white shadow-2xs transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
-        >
-          {isSaving ? (
-            <>
-              <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
-              <span>Saving & Calculating...</span>
-            </>
-          ) : (
-            <>
-              <Save className="w-4 h-4" aria-hidden="true" />
-              <span>Save Discounts &amp; Recalculate</span>
-            </>
-          )}
-        </button>
+        {canEdit ? (
+          <button
+            type="button"
+            onClick={onSavePrototype}
+            disabled={isSaving || isCalculating}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 disabled:opacity-60 disabled:cursor-not-allowed text-white shadow-2xs transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
+          >
+            {isSaving ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                <span>Saving & Calculating...</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4" aria-hidden="true" />
+                <span>Save Discounts &amp; Recalculate</span>
+              </>
+            )}
+          </button>
+        ) : (
+          <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-400 text-center">
+            Read-only mode: Discount editing is restricted.
+          </div>
+        )}
 
-        {onRecalculate && (
+        {onRecalculate && canEdit && (
           <button
             type="button"
             onClick={onRecalculate}

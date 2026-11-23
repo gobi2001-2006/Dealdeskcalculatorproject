@@ -1282,7 +1282,8 @@ def open_stage_by_version(db: Session, version_ids: List[int], stages: list) -> 
 
 
 def decide_problem(*, approval: Approval, stage, region: Optional[str], user: Optional[User],
-                   permissions: set, role_codes: List[str], legacy_role: Optional[Role] = None) -> Optional[str]:
+                   permissions: set, role_codes: List[str], legacy_role: Optional[Role] = None,
+                   created_by_user_id: Optional[int] = None) -> Optional[str]:
     """Why this user may NOT decide this approval (None = allowed). Pure: callers load the data once.
     Used by `assert_can_decide` (decision endpoint) and by the Approval Inbox."""
     from app.services.permission_service import STAGE_PERMISSION
@@ -1290,12 +1291,17 @@ def decide_problem(*, approval: Approval, stage, region: Optional[str], user: Op
     if approval.stage_code:
         if user is None or not user.is_active:
             return "The acting user is unknown or inactive."
+        if created_by_user_id is not None and user.id == created_by_user_id:
+            return "Approvers cannot approve their own submitted proposals."
         permission = STAGE_PERMISSION.get(approval.stage_code, "approval.final_l1")
         if permission not in permissions:
             return f"You do not have the '{permission}' permission."
         if stage is not None and stage.routing == "regional":
             user_region = (user.region or "").strip().lower()
-            if user_region not in ("", "global") and region and user_region != region.strip().lower():
+            prop_region = (region or "").strip().lower()
+            if not user_region:
+                return f"This approval belongs to region {region}; you have no region assigned."
+            if user_region != "global" and prop_region and user_region != prop_region:
                 return f"This approval belongs to region {region}; your region is {user.region}."
         return None
     if legacy_role is not None and legacy_role.code not in role_codes:
@@ -1456,13 +1462,14 @@ def assert_can_decide(proposal_id: int, approval_id: int, user_id: int, db: Sess
     if user_id is None:
         raise PermissionDenied("No acting user.")
     user = db.get(User, user_id)
+    proposal = db.get(Proposal, proposal_id)
     stage = region = legacy_role = None
+    created_by_user_id = proposal.created_by_user_id if proposal else None
     if approval.stage_code:
         stage = db.execute(
             select(ApprovalWorkflowStage).where(ApprovalWorkflowStage.stage_code == approval.stage_code)
         ).scalars().first()
         if stage is not None and stage.routing == "regional":
-            proposal = db.get(Proposal, proposal_id)
             region = proposal_region(proposal) if proposal else None
     else:
         legacy_role = db.get(Role, approval.assigned_role_id)
@@ -1471,6 +1478,7 @@ def assert_can_decide(proposal_id: int, approval_id: int, user_id: int, db: Sess
         permissions=user_permissions(db, user_id) if user is not None else set(),
         role_codes=user_role_codes(db, user_id) if legacy_role is not None else [],
         legacy_role=legacy_role,
+        created_by_user_id=created_by_user_id,
     )
     if problem:
         raise PermissionDenied(problem)

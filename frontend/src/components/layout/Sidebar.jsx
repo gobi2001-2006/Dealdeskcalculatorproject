@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { userPermissions } from '../../auth/session'
 import {
   Package,
   Layers,
@@ -17,52 +18,65 @@ const NAV_ITEMS = [
     label: 'Product Catalogue',
     icon: Package,
     badge: '48 SKUs',
+    permissions: ['proposal.view', 'admin.masters'],
   },
   {
     to: '/packs',
     label: 'Pack Builder',
     icon: Layers,
     badge: '12 Packs',
+    permissions: ['proposal.view', 'admin.masters'],
   },
   {
     to: '/rate-cards',
     label: 'Rate Card & Masters',
     icon: Database,
     badge: 'Masters',
+    permissions: ['proposal.view', 'admin.masters'],
   },
   {
     to: '/calculator',
     label: 'Proposal Calculator',
     icon: Calculator,
     badge: null,
+    permissions: ['proposal.view'],
   },
   {
     to: '/pricing-discounts',
     label: 'Pricing & Discounts',
     icon: Percent,
     badge: null,
+    permissions: ['proposal.view'],
   },
   {
     to: '/proposals',
     label: 'Saved Proposals',
     icon: FileText,
     badge: '9 Drafts',
+    permissions: ['proposal.view'],
   },
   {
     to: '/approvals',
     label: 'Approvals & Governance',
     icon: ShieldCheck,
     badge: null,
+    permissions: ['approval.line_discount', 'approval.proposal_discount', 'approval.final_l1', 'approval.final_l2_legal', 'approval.final_l2_cfo', 'approval.view_history'],
   },
   {
     to: '/admin',
     label: 'Administration',
     icon: Building2,
     badge: null,
+    permissions: ['admin.users', 'admin.roles', 'admin.workflow', 'admin.notifications'],
   },
 ]
 
 export function Sidebar({ isOpen, onClose }) {
+  const perms = userPermissions()
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (!item.permissions) return true
+    return item.permissions.some((p) => perms.has(p))
+  })
   return (
     <>
       {/* Mobile backdrop */}
@@ -114,7 +128,7 @@ export function Sidebar({ isOpen, onClose }) {
             Navigation
           </div>
 
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon
             return (
               <NavLink

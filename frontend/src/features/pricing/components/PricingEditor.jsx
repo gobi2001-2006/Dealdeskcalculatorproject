@@ -93,6 +93,7 @@ export function PricingEditor({
   overallDiscount = { value: '', reason: '' },
   serviceDiscount = { value: '', reason: '' },
   calculationSnapshot = null,
+  readOnly = false,
   onUpdateLineDiscount,
   onUpdateOverallDiscount,
   onUpdateServiceDiscount,
@@ -171,7 +172,7 @@ export function PricingEditor({
               value={disc.value}
               reason={disc.reason || ''}
               error={err || (notSaved ? 'This line is not saved yet; save it on the Proposal Configurator first.' : '')}
-              disabled={notSaved}
+              disabled={notSaved || readOnly}
               onValue={(v) => onUpdateLineDiscount(key, { value: v })}
               onReason={(r) => onUpdateLineDiscount(key, { reason: r })}
             />
@@ -314,6 +315,7 @@ export function PricingEditor({
               reason={overallDiscount.reason || ''}
               error={overallError}
               reasonPlaceholder="Justification (saved with this country)"
+              disabled={readOnly}
               onValue={(v) => onUpdateOverallDiscount({ value: v })}
               onReason={(r) => onUpdateOverallDiscount({ reason: r })}
             />
@@ -399,7 +401,7 @@ export function PricingEditor({
               reason={serviceDiscount.reason || ''}
               error={serviceError}
               reasonPlaceholder="Justification (saved with this country)"
-              disabled={(countryConfig.serviceLines || []).length === 0}
+              disabled={(countryConfig.serviceLines || []).length === 0 || readOnly}
               onValue={(v) => onUpdateServiceDiscount({ value: v })}
               onReason={(r) => onUpdateServiceDiscount({ reason: r })}
             />

@@ -47,8 +47,15 @@ PERMISSIONS: dict[str, list[str]] = {
               "approval.final_l2_legal", "approval.view_history"],
     "cfo": ["proposal.view", "approval.final_l2_cfo", "approval.view_history"],
     "ccxo": ["proposal.view", "approval.view_history"],
-    "admin": ["proposal.view", "approval.view_history", "admin.users", "admin.roles", "admin.workflow",
-              "admin.notifications", "admin.masters"],
+    "admin": [
+        "proposal.view",
+        "approval.view_history",
+        "admin.users",
+        "admin.roles",
+        "admin.workflow",
+        "admin.notifications",
+        "admin.masters",
+    ],
 }
 
 # Approval stages: (stage_code, label, sub_label, condition_text, approver role, routing, order).

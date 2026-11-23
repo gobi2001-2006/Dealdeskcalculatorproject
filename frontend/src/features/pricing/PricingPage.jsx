@@ -34,6 +34,7 @@ import {
   readCalculationTotals,
   validateDiscountPct,
 } from '../../utils/calculationView'
+import { canEditDiscounts, sessionRoleLabel } from '../../auth/session'
 
 function draftVersionOf(detail) {
   return (detail?.versions || []).filter((v) => v.status === 'draft').sort((a, b) => b.version_no - a.version_no)[0] || null
@@ -134,6 +135,7 @@ export function PricingPage() {
   const [toastMessage, setToastMessage] = useState('')
   const [toastType, setToastType] = useState('success')
   const [isSaving, setIsSaving] = useState(false)
+  const canEdit = canEditDiscounts()
   // Discount state on screen belongs to exactly one proposal: saving is allowed only once that
   // proposal's own saved discounts have loaded (never with another proposal's values).
   const [discountsLoadedFor, setDiscountsLoadedFor] = useState(null)
@@ -369,6 +371,15 @@ export function PricingPage() {
         </div>
       )}
 
+      {!canEdit && (
+        <div role="status" className="px-4 sm:px-6 py-2.5 text-[12px] border-b bg-amber-50 text-amber-900 border-amber-200 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>Read-Only Mode:</strong> Your role ({sessionRoleLabel()}) has view access. Modifying discounts and saving recalculations are restricted to Sales, Presales, and Legal roles.
+          </span>
+        </div>
+      )}
+
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden bg-[#F8FAFC]">
         <IncludedProductsSidebar
           lookup={lookup}
@@ -391,6 +402,7 @@ export function PricingPage() {
             overallDiscount={overall}
             serviceDiscount={service}
             calculationSnapshot={calcApiResult?.data}
+            readOnly={!canEdit}
             onUpdateLineDiscount={updateLineItemDiscount}
             onUpdateOverallDiscount={(patch) =>
               setOverallDiscounts((prev) => ({ ...prev, [activeKey]: { ...(prev[activeKey] || emptyDiscount), ...patch } }))
@@ -411,6 +423,7 @@ export function PricingPage() {
             calculationSnapshot={calcApiResult?.status === 'success' ? calcApiResult.data : null}
             isSaving={isSaving}
             isCalculating={isSaving}
+            canEdit={canEdit}
             onSavePrototype={handleSavePricing}
           />
           <ApprovalPoliciesCard thresholds={thresholds} loadError={thresholdError} />

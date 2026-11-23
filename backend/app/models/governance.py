@@ -60,9 +60,10 @@ class Role(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     code: Mapped[str] = mapped_column(
         String(50),
@@ -120,9 +121,10 @@ class User(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     email: Mapped[str] = mapped_column(
         String(255),
@@ -272,9 +274,10 @@ class ApprovalThreshold(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     threshold_type: Mapped[str] = mapped_column(
         String(50),
@@ -367,9 +370,10 @@ class AuditLog(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
