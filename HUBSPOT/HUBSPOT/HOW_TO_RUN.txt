@@ -1,0 +1,43 @@
+==============================================================================
+HubSpot Company & Activities Data Extractor (Test / Dummy Sandbox)
+==============================================================================
+
+Prerequisites:
+- Python 3.8 or higher installed on your system.
+
+Step 1: Install Dependencies (First time only)
+----------------------------------------------
+Open a terminal (Command Prompt or PowerShell) inside this folder and run:
+
+    pip install -r requirements.txt
+
+
+Step 2: Run Data Extraction
+---------------------------
+Run the script:
+
+    python extract_company_data.py
+
+Press Enter when the menu appears (default option 1). The script will automatically:
+- Connect to HubSpot using the test access token pre-configured in .env
+- Extract all test companies and 141 data attributes into ONE single Excel sheet
+- Save the results to 'HubSpot_Master_Company_Data.xlsx' in this folder
+- Record execution milestones and any errors to 'hubspot_extractor.log'
+
+
+Optional Command Shortcuts:
+---------------------------
+- Run full extraction directly without menu:
+    python extract_company_data.py --all
+
+- Extract a specific single company:
+    python extract_company_data.py --id <COMPANY_ID>
+
+- Adjust API speed limit (e.g. 5 requests per second):
+    python extract_company_data.py --rate-limit 5
+
+==============================================================================
+Output File:
+- HubSpot_Master_Company_Data.xlsx (1 consolidated sheet, 1 line per company)
+==============================================================================
+
