@@ -122,7 +122,7 @@ export function RolesPermissionsTab() {
         {matrix &&
           !Object.entries(grants).some(([code, g]) => [...(g || [])].some((p) => !(matrix.locked?.[code] || []).includes(p))) && (
           <Notice kind="info">
-            No permissions are granted yet, apart from the Admin&apos;s locked ones (users, roles &amp; permissions). Tick
+            No permissions are granted yet, apart from the Admin&apos;s locked ones (every page). Tick
             what each role can do and save, or use Reset to defaults to apply the approved initial setup.
           </Notice>
         )}
@@ -145,7 +145,7 @@ export function RolesPermissionsTab() {
             <tbody>
               {categories.map((cat) => [
                 <tr key={`h-${cat.name}`} className="bg-slate-50 border-t border-slate-200">
-                  <td colSpan={matrix.roles.length + 1} className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                  <td colSpan={matrix.roles.length + 1} className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-primary-600">
                     {cat.name}
                   </td>
                 </tr>,
@@ -161,11 +161,11 @@ export function RolesPermissionsTab() {
                         <td key={r.code} className="px-3 py-2.5 text-center">
                           <input
                             type="checkbox"
-                            className="w-5 h-5 accent-emerald-600 cursor-pointer disabled:cursor-not-allowed"
+                            className="w-5 h-5 accent-primary-600 cursor-pointer disabled:cursor-not-allowed"
                             aria-label={`${r.label}: ${p.label}`}
                             checked={grants[r.code]?.has(p.code) || false}
                             disabled={saving || isLocked}
-                            title={isLocked ? 'Always granted to Admin (prevents lock-out)' : undefined}
+                            title={isLocked ? 'Always granted: Admin can use every page' : undefined}
                             onChange={() => toggle(r.code, p.code)}
                           />
                         </td>

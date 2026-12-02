@@ -45,7 +45,7 @@ export function Header({ onMenuClick }) {
         <button
           type="button"
           onClick={onMenuClick}
-          className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
           aria-label="Open navigation sidebar"
         >
           <Menu className="w-5 h-5" aria-hidden="true" />
@@ -67,7 +67,7 @@ export function Header({ onMenuClick }) {
         {canEditConfigurator() && (
           <Link
             to="/proposals/import"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-700 hover:bg-emerald-800 text-white transition-colors shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold bg-primary-600 hover:bg-primary-400 text-white transition-colors shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">New Proposal</span>

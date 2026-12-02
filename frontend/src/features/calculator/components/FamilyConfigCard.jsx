@@ -159,7 +159,7 @@ export function FamilyConfigCard({
       <div className="flex items-center justify-between pb-3 border-b border-slate-200/80">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-800 shadow-2xs">
-            <Package className="w-4 h-4 text-orange-600" aria-hidden="true" />
+            <Package className="w-4 h-4 text-primary-600" aria-hidden="true" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -195,7 +195,7 @@ export function FamilyConfigCard({
             id={`pack-select-${familyConfig.id}`}
             value={familyConfig.selectedPackId || ''}
             onChange={(e) => handlePackChange(e.target.value)}
-            className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium"
+            className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-medium"
           >
             <option value="">-- No Pack (À la Carte Features Only) --</option>
             {/* Keep a saved selection visible even if that version is no longer active. */}
@@ -226,7 +226,7 @@ export function FamilyConfigCard({
                 id={`pack-uom-${familyConfig.id}`}
                 value={familyConfig.packUomId || ''}
                 onChange={(e) => onUpdateFamily({ ...familyConfig, packUomId: e.target.value ? Number(e.target.value) : null })}
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500"
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-primary-500"
               >
                 <option value="">-- Choose the unit of measure this pack is priced in --</option>
                 {packUomOptions.map((u) => (
@@ -242,7 +242,7 @@ export function FamilyConfigCard({
             <div className="mt-2">
               {rateResolution.status === 'loading' && (
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-ping"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-500 animate-ping"></span>
                   <span>Resolving rate card...</span>
                 </span>
               )}
@@ -279,7 +279,7 @@ export function FamilyConfigCard({
                 headcount: e.target.value === '' ? '' : Number(e.target.value),
               })
             }
-            className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+            className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 font-mono focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
           />
           <p className="mt-1 text-[11px] text-slate-500">
             {packUomName

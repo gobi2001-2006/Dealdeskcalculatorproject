@@ -707,9 +707,8 @@ export async function getProposalApprovalRoute(proposalId) {
   return response.data
 }
 
-export async function submitProposalForApproval(proposalId, { actingUserId = 1, notes = '' } = {}) {
+export async function submitProposalForApproval(proposalId, { notes = '' } = {}) {
   const response = await apiClient.post(`/proposals/${proposalId}/submit`, {
-    acting_user_id: actingUserId,
     notes,
   })
   return response.data
@@ -720,19 +719,17 @@ export async function getProposalActivity(proposalId) {
   return response.data
 }
 
-export async function decideProposalApproval(proposalId, approvalId, { decision = 'approved', notes = '', actingUserId = 1 } = {}) {
+export async function decideProposalApproval(proposalId, approvalId, { decision, notes = '' }) {
   const response = await apiClient.post(`/proposals/${proposalId}/approvals/${approvalId}/decision`, {
     decision,
     notes,
-    acting_user_id: actingUserId,
   })
   return response.data
 }
 
-export async function recallProposalSubmission(proposalId, { reason = '', actingUserId = 1 } = {}) {
+export async function recallProposalSubmission(proposalId, { reason = '' } = {}) {
   const response = await apiClient.post(`/proposals/${proposalId}/recall`, {
     reason,
-    acting_user_id: actingUserId,
   })
   return response.data
 }

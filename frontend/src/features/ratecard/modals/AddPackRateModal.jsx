@@ -197,7 +197,7 @@ export function AddPackRateModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-pack-rate-title"
@@ -206,7 +206,7 @@ export function AddPackRateModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center">
               <Package className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -253,7 +253,7 @@ export function AddPackRateModal({
                 <div className="pt-1">
                   <a
                     href="/packs"
-                    className="inline-flex items-center gap-1 font-semibold text-orange-600 hover:text-orange-700 underline text-[11px]"
+                    className="inline-flex items-center gap-1 font-semibold text-primary-600 hover:text-primary-700 underline text-[11px]"
                   >
                     Go to Pack Builder &rarr;
                   </a>
@@ -264,7 +264,7 @@ export function AddPackRateModal({
                 id="pack-select"
                 value={effectivePackId}
                 onChange={(e) => setSelectedPackId(e.target.value)}
-                className="w-full px-3.5 py-2 min-h-[40px] text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-3.5 py-2 min-h-[40px] text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               >
                 {availablePacks.map((p) => {
                   const reqCount = (p.items || []).filter((it) => it.is_required !== false).length
@@ -323,7 +323,7 @@ export function AddPackRateModal({
               value={effectiveUomId || ''}
               onChange={(e) => setUomId(e.target.value)}
               disabled={Boolean(lockedUomId)}
-              className={`w-full px-3.5 py-2 min-h-[40px] text-[14px] border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 ${
+              className={`w-full px-3.5 py-2 min-h-[40px] text-[14px] border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 ${
                 lockedUomId ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed font-medium' : 'bg-white border-slate-300'
               }`}
             >
@@ -421,7 +421,7 @@ export function AddPackRateModal({
                         value={tierRates[tier.id] ?? ''}
                         onChange={(e) => handleTierRateChange(tier.id, e.target.value)}
                         placeholder="0.00"
-                        className="w-full pl-6 pr-2.5 py-1.5 text-[13px] sm:text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-mono"
+                        className="w-full pl-6 pr-2.5 py-1.5 text-[13px] sm:text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-mono"
                       />
                     </div>
                   </div>
@@ -442,7 +442,7 @@ export function AddPackRateModal({
             <button
               type="submit"
               disabled={availablePacks.length === 0}
-              className="px-4 py-2 text-[13px] font-semibold text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-2xs transition-colors cursor-pointer"
+              className="px-4 py-2 text-[13px] font-bold text-white bg-primary-600 hover:bg-primary-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-full shadow-2xs transition-colors cursor-pointer"
             >
               Add Pack Rate
             </button>

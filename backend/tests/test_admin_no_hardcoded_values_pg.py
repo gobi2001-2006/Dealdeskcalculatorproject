@@ -43,7 +43,7 @@ def test_workflow_api_shows_not_configured_instead_of_values(pg_client):
     wf = pg_client.get("/api/admin/workflow").json()  # bootstrap mode: no admin assigned yet
     for key in ("line_discount", "overall_discount", "gm_floor"):
         assert wf["ceilings"][key] == {"value_pct": None, "configured": False}
-    assert wf["stages"] == [] and wf["submitter_roles"] == []
+    assert wf["stages"] == [] and [r["code"] for r in wf["submitter_roles"]] == ["admin"]  # Admin always can
     assert wf["sla"] == {"sla_hours": None, "reminder_hours": None, "escalate_hours": None, "escalation_role": None}
 
 
@@ -114,16 +114,17 @@ def test_first_admin_is_never_locked_out_of_an_empty_matrix(pg_client, pg_engine
                                                          "role": "admin"})
         assert admin.status_code == 201, admin.text
         h = {"X-User-Id": str(admin.json()["id"])}
-        # The two locked permissions always hold for the Admin role: Users and the matrix stay reachable...
+        # Every page permission always holds for the Admin role, whatever the matrix rows say...
         assert pg_client.get("/api/admin/users", headers=h).status_code == 200
         matrix = pg_client.get("/api/admin/roles-permissions", headers=h).json()
-        assert matrix["grants"]["admin"] == ["admin.roles", "admin.users"]
-        # ...but nothing else until it is granted in the matrix.
-        assert pg_client.get("/api/admin/workflow", headers=h).status_code == 403
-        granted = pg_client.put("/api/admin/roles-permissions", headers=h,
-                                json={"grants": {"admin": ["admin.roles", "admin.users", "admin.workflow"]}})
-        assert granted.status_code == 200, granted.text
+        assert matrix["grants"]["admin"] == matrix["locked"]["admin"]
+        assert {"proposal.view", "proposal.submit", "admin.masters"} <= set(matrix["grants"]["admin"])
         assert pg_client.get("/api/admin/workflow", headers=h).status_code == 200
+        # ...but not the approval decisions, until they are granted in the matrix.
+        assert "approval.final_l1" not in matrix["grants"]["admin"]
+        granted = pg_client.put("/api/admin/roles-permissions", headers=h,
+                                json={"grants": {"admin": matrix["grants"]["admin"] + ["approval.final_l1"]}})
+        assert granted.status_code == 200 and "approval.final_l1" in granted.json()["grants"]["admin"]
     finally:
         with pg_engine.begin() as conn:
             conn.execute(text("DELETE FROM user_roles ur USING roles r WHERE ur.role_id = r.id AND r.code = 'admin'"))

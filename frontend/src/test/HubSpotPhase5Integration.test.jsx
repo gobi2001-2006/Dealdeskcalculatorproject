@@ -198,6 +198,40 @@ describe('Phase 5: Replace Sample CRM Data with Persisted Live HubSpot Data', ()
     expect(screen.getByText('Non-P3')).toBeInTheDocument()
   })
 
+  async function openDeal(details) {
+    hubspotApi.getHubspotFieldOptions.mockResolvedValue({
+      region_adr: [{ value: 'MEA', label: 'MEA' }],
+      sub_region_adr: [{ value: 'UAE', label: 'UAE' }],
+      regions: [{ name: 'India', sub_regions: ['North', 'South'] }, { name: 'Middle East', sub_regions: ['GCC'] }],
+    })
+    hubspotApi.getHubspotDealDetails.mockResolvedValue({ ...mockLiveDealDetailsP3, ...details })
+    render(
+      <MemoryRouter>
+        <ProposalProvider>
+          <HubSpotImportPage />
+        </ProposalProvider>
+      </MemoryRouter>
+    )
+    fireEvent.click(await screen.findByText('test'))
+    await screen.findByText('country_adr')
+  }
+  const options = (code) => [...screen.getByText(code).closest('div').parentElement.querySelectorAll('option')].map((o) => o.textContent)
+
+  it('says when HubSpot has no country, region or sub-region, and offers the Admin regions', async () => {
+    await openDeal({ country: null, region: null, sub_region: null, company: { name: 'Chatgpt', country: null } })
+    await waitFor(() => expect(screen.getAllByText(/Not filled in on the HubSpot deal/)).toHaveLength(3))
+    expect(options('region_adr')).toEqual(['Select region…', 'India', 'Middle East'])
+    fireEvent.change(screen.getByText('region_adr').closest('div').parentElement.querySelector('select'), { target: { value: 'India' } })
+    expect(options('sub_region_adr')).toEqual(['Select sub region…', 'North', 'South'])
+    expect(screen.getAllByText(/Not filled in on the HubSpot deal/)).toHaveLength(2)
+  })
+
+  it('names the HubSpot values that do not match the app', async () => {
+    await openDeal({ country: 'United Arab Emirates', region: 'MEA' })
+    expect(await screen.findByText(/HubSpot has "United Arab Emirates", which is not in your country list/)).toBeInTheDocument()
+    expect(screen.getByText(/"MEA" is not an active region on Admin/)).toBeInTheDocument()
+  })
+
   it('blocks non-P3 deal from commercial import and displays clear ineligibility notice', async () => {
     render(
       <MemoryRouter>

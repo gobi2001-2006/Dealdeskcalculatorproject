@@ -42,7 +42,7 @@ function DiscountInput({ id, label, value, reason, error, onValue, onReason, dis
           aria-label={label}
           aria-invalid={Boolean(error)}
           className={`w-24 px-2.5 py-1.5 min-h-[38px] text-[13px] sm:text-[14px] rounded-lg border bg-white text-slate-900 focus:outline-none font-mono font-medium disabled:bg-slate-100 ${
-            error ? 'border-rose-400 focus:ring-2 focus:ring-rose-200' : 'border-slate-300 focus:border-orange-500'
+            error ? 'border-rose-400 focus:ring-2 focus:ring-rose-200' : 'border-slate-300 focus:border-primary-500'
           }`}
         />
         <input
@@ -52,7 +52,7 @@ function DiscountInput({ id, label, value, reason, error, onValue, onReason, dis
           onChange={(e) => onReason(e.target.value)}
           placeholder={reasonPlaceholder}
           aria-label={`${label} reason`}
-          className="flex-1 min-w-[120px] px-3 py-1.5 min-h-[38px] text-[12px] sm:text-[13px] rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-orange-500 disabled:bg-slate-100"
+          className="flex-1 min-w-[120px] px-3 py-1.5 min-h-[38px] text-[12px] sm:text-[13px] rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-primary-500 disabled:bg-slate-100"
         />
       </div>
       {error && (
@@ -197,14 +197,14 @@ export function PricingEditor({
       <section role="region" aria-label="Country Scope Banner" className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#0B1528] text-white flex items-center justify-center font-bold">
-              <Globe className="w-5 h-5 text-orange-400" aria-hidden="true" />
+            <div className="w-9 h-9 rounded-lg bg-primary-600 text-white flex items-center justify-center font-bold">
+              <Globe className="w-5 h-5 text-primary-400" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-[19px] sm:text-[20px] font-bold text-slate-900 tracking-tight">{countryConfig.countryName || 'Country'}</h2>
                 {countryConfig.currency && (
-                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-orange-100 text-orange-800 border border-orange-200">
+                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-primary-100 text-primary-800 border border-primary-200">
                     {countryConfig.currency}
                   </span>
                 )}
@@ -244,11 +244,11 @@ export function PricingEditor({
                 id={`family-section-${fam.id}`}
                 aria-label={`${family.name} Pricing Section`}
                 className={`bg-white rounded-xl border transition-all overflow-hidden shadow-xs ${
-                  focusedFamilyId === fam.id ? 'ring-2 ring-orange-500 border-orange-500' : 'border-slate-200'
+                  focusedFamilyId === fam.id ? 'ring-2 ring-primary-500 border-primary-500' : 'border-slate-200'
                 }`}
               >
                 <header className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-orange-600 shadow-2xs">
+                  <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-primary-600 shadow-2xs">
                     <Package className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <h3 className="text-[16px] font-bold text-slate-900 tracking-tight">{family.name}</h3>
@@ -270,7 +270,7 @@ export function PricingEditor({
                       {pack &&
                         renderLineRow({
                           key: lineTargetKey({ packVersionId: fam.selectedPackId, countryId: Number(countryConfig.countryId) }),
-                          icon: <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-[#F26522]" aria-hidden="true" />,
+                          icon: <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-primary-600" aria-hidden="true" />,
                           title: pack.name,
                           subtitle: `${pack.code}${pack.versionNo ? ` · v${pack.versionNo}` : ''} · ${pack.featureIds.length} features`,
                           quantity: countryConfig.headcount,
@@ -279,7 +279,7 @@ export function PricingEditor({
                         const feat = lookup.feature(featId)
                         return renderLineRow({
                           key: lineTargetKey({ featureId: featId, countryId: Number(countryConfig.countryId) }),
-                          icon: <Sparkles className="w-4 h-4 text-orange-500 shrink-0" aria-hidden="true" />,
+                          icon: <Sparkles className="w-4 h-4 text-primary-500 shrink-0" aria-hidden="true" />,
                           title: feat.name,
                           subtitle: `${feat.code}${feat.productName ? ` · ${feat.productName}` : ''} · à la carte`,
                           quantity: fam.featureHeadcounts?.[featId] ?? fam.headcount ?? countryConfig.headcount,
@@ -299,7 +299,7 @@ export function PricingEditor({
           {/* Overall subscription discount (per country) */}
           <section aria-label="Overall Subscription Discount" className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
             <div className="flex items-center gap-2">
-              <Percent className="w-5 h-5 text-orange-600" aria-hidden="true" />
+              <Percent className="w-5 h-5 text-primary-600" aria-hidden="true" />
               <h3 className="text-[16px] font-bold text-slate-900">
                 Overall Subscription Discount — {countryConfig.countryName || 'this country'}
               </h3>
@@ -350,7 +350,7 @@ export function PricingEditor({
           {/* Services: one overall discount per product */}
           <section aria-label="Professional Services Pricing" className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
             <div className="flex items-center gap-2">
-              <Briefcase className="w-5 h-5 text-orange-600" aria-hidden="true" />
+              <Briefcase className="w-5 h-5 text-primary-600" aria-hidden="true" />
               <h3 className="text-[16px] font-bold text-slate-900">Professional Services</h3>
             </div>
             <p className="text-[11px] text-slate-500 flex items-start gap-1.5">

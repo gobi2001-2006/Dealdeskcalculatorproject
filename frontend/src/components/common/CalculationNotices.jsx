@@ -24,9 +24,9 @@ export function CalculationNotices({ totals, isLocallyModified = false }) {
       {totals.warnings.map((w) => (
         <div
           key={w}
-          className="flex items-start gap-2 px-3.5 py-2.5 rounded-lg border border-orange-300 bg-orange-50 text-[11px] text-orange-900"
+          className="flex items-start gap-2 px-3.5 py-2.5 rounded-lg border border-primary-300 bg-primary-50 text-[11px] text-primary-900"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0 text-orange-600" aria-hidden="true" />
+          <AlertTriangle className="w-4 h-4 shrink-0 text-primary-600" aria-hidden="true" />
           <span>{w}</span>
         </div>
       ))}

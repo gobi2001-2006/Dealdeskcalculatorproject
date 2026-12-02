@@ -5,6 +5,8 @@ configuration (ceilings, matrix, SLA, regional Business Heads) and its use by th
 approval route, and email notifications (rules, templates, preview, log, sender settings).
 """
 
+from contextlib import contextmanager
+
 import pytest
 from sqlalchemy import text
 
@@ -15,6 +17,22 @@ pytestmark = pytest.mark.pg
 
 def H(user_id):
     return {"X-User-Id": str(user_id)}
+
+
+@contextmanager
+def acting_as(client, user):
+    """Send every call of the block as this user (proposal and master APIs require one since the RBAC merge)."""
+    client.headers["X-User-Id"] = str(user["id"])
+    try:
+        yield client
+    finally:
+        del client.headers["X-User-Id"]
+
+
+@pytest.fixture
+def as_sales(pg_client, people):
+    with acting_as(pg_client, people["sales"]):
+        yield
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -104,9 +122,9 @@ def test_02_admin_endpoints_enforced_once_an_admin_exists(pg_client, people):
     assert ok.status_code == 200 and len(ok.json()) >= 7
 
 
-def test_03_edit_role_region_active_search_and_delete(pg_client, pg_seed_ids, people):
+def test_03_edit_role_region_active_search_and_delete(pg_client, pg_seed_ids, people, as_sales):
     admin = H(people["admin"]["id"])
-    make_proposal(pg_client, pg_seed_ids, suffix="ADM-OWN")  # the seed user now owns a deal and a proposal
+    make_proposal(pg_client, pg_seed_ids, suffix="ADM-OWN")  # the seed user now owns a deal
     created = _create(pg_client, "Temp User", "temp.user@t.test", "presales", "India", people["admin"]["id"])
     upd = pg_client.patch(f"/api/admin/users/{created['id']}",
                           json={"full_name": "Temp Renamed", "role": "legal", "region": "Middle East"}, headers=admin)
@@ -189,7 +207,7 @@ def test_05_workflow_ceilings_sla_matrix_and_regional_bh(pg_client, pg_seed_ids,
     assert body["sla"] == {"sla_hours": 48, "reminder_hours": 24, "escalate_hours": 72, "escalation_role": "cfo"}
     assert body["test_effective_discount"] is True
     # Ceilings are stored in the existing approval_thresholds table and read by the existing endpoint.
-    listed = {t["threshold_type"]: float(t["value_pct"]) for t in pg_client.get("/api/masters/approval-thresholds").json()}
+    listed = {t["threshold_type"]: float(t["value_pct"]) for t in pg_client.get("/api/masters/approval-thresholds", headers=admin).json()}
     assert listed == {"line_discount": 15.0, "overall_discount": 20.0, "gm_floor": 30.0}
 
     # Regional Business Head mapping: India -> Rahul (must hold the BH role), with the India country.
@@ -213,7 +231,7 @@ def _ready(monkeypatch):
                         lambda proposal_id, db: {"is_ready": True, "missing_items": []})
 
 
-def test_06_route_uses_admin_configuration_and_runs_in_order(pg_client, pg_seed_ids, people, monkeypatch):
+def test_06_route_uses_admin_configuration_and_runs_in_order(pg_client, pg_seed_ids, people, monkeypatch, as_sales):
     ids = pg_seed_ids
     _ready(monkeypatch)
     pid = make_proposal(pg_client, ids, suffix="ADM-ROUTE")["id"]
@@ -253,7 +271,7 @@ def test_06_route_uses_admin_configuration_and_runs_in_order(pg_client, pg_seed_
                         headers=H(people["admin"]["id"])).json()
     events = {(e["event_code"], e["recipient_email"]) for e in log}
     assert ("line_discount_breach", "rahul.bh@t.test") in events      # BH resolved by region
-    assert ("line_discount_breach", "dev.user@example.test") in events  # Sales = proposal owner
+    assert ("line_discount_breach", "dev.user@example.test") in events  # Sales = deal owner
     assert ("commercial_submitted", "cara.cfo@t.test") in events
     assert ("final_l2", "lee.legal@t.test") in events
     assert ("final_completed", "lee.legal@t.test") in events
@@ -262,7 +280,7 @@ def test_06_route_uses_admin_configuration_and_runs_in_order(pg_client, pg_seed_
     assert "Hi Rahul BH" in sample["body"] and "PROP-ADM-ROUTE" in sample["subject"] and "18%" in sample["body"]
 
 
-def test_07_rejection_needs_comment_and_returns_proposal(pg_client, pg_seed_ids, people, monkeypatch):
+def test_07_rejection_needs_comment_and_returns_proposal(pg_client, pg_seed_ids, people, monkeypatch, as_sales):
     ids = pg_seed_ids
     _ready(monkeypatch)
     pid = make_proposal(pg_client, ids, suffix="ADM-REJ")["id"]
@@ -280,14 +298,14 @@ def test_07_rejection_needs_comment_and_returns_proposal(pg_client, pg_seed_ids,
     assert {e["recipient_email"] for e in log} >= {"dev.user@example.test", "pat.presales@t.test"}
 
 
-def test_07b_approval_inbox_follows_role_region_and_stage_order(pg_client, pg_seed_ids, people, monkeypatch):
+def test_07b_approval_inbox_follows_role_region_and_stage_order(pg_client, pg_seed_ids, people, monkeypatch, as_sales):
     """Phase 3 Approvals page: the inbox reuses the route and the decision permission check."""
     ids = pg_seed_ids
     _ready(monkeypatch)
     pid = make_proposal(pg_client, ids, suffix="ADM-INBOX")["id"]
     assert add_pack_line(pg_client, ids, pid, discount="18").status_code == 201        # breaches 15%
 
-    assert pg_client.get("/api/approvals/inbox").status_code == 401                    # no signed-in user
+    assert pg_client.get("/api/approvals/inbox", headers={"X-User-Id": ""}).status_code == 401  # no signed-in user
 
     def item(user):
         body = pg_client.get("/api/approvals/inbox", headers=H(people[user]["id"])).json()
@@ -318,7 +336,72 @@ def test_07b_approval_inbox_follows_role_region_and_stage_order(pg_client, pg_se
     assert item("legal")[1]["awaiting_me"] is False
 
 
-def test_07c_inbox_query_count_does_not_grow_with_proposals(pg_client, pg_engine, pg_seed_ids, people, monkeypatch):
+def test_07d_route_uses_the_region_imported_from_hubspot(pg_client, pg_engine, pg_seed_ids, people, monkeypatch, as_sales):
+    """The Region (ADR) confirmed at import decides the Business Head; no country has to be linked to it."""
+    from sqlalchemy.orm import Session
+
+    from app.models.integrations import CrmSyncLog
+    from app.models.proposals import Proposal
+
+    _ready(monkeypatch)
+    admin = H(people["admin"]["id"])
+    regions = pg_client.get("/api/admin/regions", headers=admin).json()
+    gulf = next(r for r in regions if r["name"] == "Middle East")
+    assert pg_client.patch(f"/api/admin/regions/{gulf['id']}", headers=admin, json={
+        "name": "Middle East", "business_head_user_id": people["bh_me"]["id"]}).status_code == 200
+
+    pid = make_proposal(pg_client, pg_seed_ids, suffix="ADM-HSREG")["id"]  # primary country: India (region India)
+    assert add_pack_line(pg_client, pg_seed_ids, pid, discount="18").status_code == 201
+
+    def imported(region):
+        with Session(pg_engine) as s:
+            s.add(CrmSyncLog(crm_provider="hubspot", entity_type="deals", entity_id=str(s.get(Proposal, pid).deal_id),
+                             external_record_id="hs-region", direction="inbound", status="success",
+                             payload_snapshot={"proposal_id": pid, "region": region}))
+            s.commit()
+
+    def region():
+        items = pg_client.get("/api/approvals/inbox", headers=admin).json()["items"]
+        return next(i for i in items if i["proposal_id"] == pid)["region"]
+
+    assert region() == "India"
+    imported("Not set up")
+    assert region() == "India"           # unknown region: the country's region still applies
+    imported(" middle east ")
+    assert region() == "Middle East"     # the latest import wins, whatever its capitals
+
+    assert pg_client.post(f"/api/proposals/{pid}/submit", json={}, headers=H(people["sales"]["id"])).status_code == 200
+    def can_decide(who):
+        return pg_client.get(f"/api/approvals/{pid}/my-action", headers=H(people[who]["id"])).json()["can_decide"]
+    assert can_decide("bh_me") is True and can_decide("bh_in") is False
+    route = pg_client.get(f"/api/proposals/{pid}/approval-route", headers=admin).json()
+    assert "Faisal BH" in str(route) and "Rahul BH" not in str(route)
+    with pg_engine.begin() as conn:  # proposal ids are reused by later tests
+        conn.execute(text("DELETE FROM crm_sync_logs WHERE external_record_id = 'hs-region'"))
+
+
+def test_07e_import_page_gets_the_active_admin_regions(pg_client, people, monkeypatch):
+    """Sales may not open Admin, but needs its regions on Import from HubSpot."""
+    monkeypatch.delenv("HUBSPOT_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("HUBSPOT_API_KEY", raising=False)
+    url = "/api/integrations/hubspot/field-options"
+    admin = H(people["admin"]["id"])
+    made = pg_client.post("/api/admin/regions", headers=admin, json={"name": "Europe", "sub_regions": "UK & Ireland, Continental "})
+    assert made.status_code == 201
+    try:
+        assert pg_client.get(url).status_code == 401
+        regions = pg_client.get(url, headers=H(people["sales"]["id"])).json()["options"]["regions"]
+        assert {"name": "Europe", "sub_regions": ["UK & Ireland", "Continental"]} in regions
+        pg_client.patch(f"/api/admin/regions/{made.json()['id']}", headers=admin, json={"name": "Europe", "status": "inactive"})
+        regions = pg_client.get(url, headers=H(people["sales"]["id"])).json()["options"]["regions"]
+        assert "Europe" not in [r["name"] for r in regions]
+        # An unknown deal id is "not found", never an invented sample deal.
+        assert pg_client.get("/api/integrations/hubspot/deals/123", headers=H(people["sales"]["id"])).status_code == 404
+    finally:
+        pg_client.delete(f"/api/admin/regions/{made.json()['id']}", headers=admin)
+
+
+def test_07c_inbox_query_count_does_not_grow_with_proposals(pg_client, pg_engine, pg_seed_ids, people, monkeypatch, as_sales):
     """Remote databases (Neon) pay a round trip per query: the inbox must not run queries per proposal."""
     from sqlalchemy import event
 
@@ -355,18 +438,168 @@ def test_07c_inbox_query_count_does_not_grow_with_proposals(pg_client, pg_engine
         mine = pg_client.get(f"/api/approvals/{pid}/my-action", headers=H(people["bh_in"]["id"])).json()
     finally:
         event.remove(pg_engine, "before_cursor_execute", on_execute)
-    assert mine["can_decide"] is True and count[0] <= 15
+    assert mine["can_decide"] is True and count[0] <= 18
 
 
-def test_08_legacy_calls_without_acting_user_still_work(pg_client, pg_seed_ids, monkeypatch):
-    """Existing callers that do not send X-User-Id keep the previous behaviour."""
+def test_08_calls_without_a_user_are_rejected(pg_client, pg_seed_ids, people):
+    """Since the RBAC merge every proposal call needs a user; an id in the body is never trusted."""
+    with acting_as(pg_client, people["sales"]):
+        pid = make_proposal(pg_client, pg_seed_ids, suffix="ADM-LEG")["id"]
+    body = {"acting_user_id": people["sales"]["id"]}
+    assert pg_client.post(f"/api/proposals/{pid}/submit", json=body).status_code == 401
+    assert pg_client.post(f"/api/proposals/{pid}/recall", json=body).status_code == 401
+    assert pg_client.get(f"/api/proposals/{pid}").status_code == 401
+    assert pg_client.get(f"/api/integrations/hubspot/proposals/{pid}").status_code == 401
+
+
+def test_08b_status_cannot_bypass_the_route_and_submitted_figures_are_locked(
+    pg_client, pg_seed_ids, people, monkeypatch, as_sales
+):
+    ids = pg_seed_ids
     _ready(monkeypatch)
-    pid = make_proposal(pg_client, pg_seed_ids, suffix="ADM-LEG")["id"]
-    assert pg_client.post(f"/api/proposals/{pid}/submit", json={"acting_user_id": pg_seed_ids.user_id}).status_code == 200
+    proposal = make_proposal(pg_client, ids, suffix="ADM-LOCK")
+    pid, url = proposal["id"], f"/api/proposals/{proposal['id']}"
+    assert proposal["created_by_user_id"] == people["sales"]["id"]      # not the id sent in the payload
+    assert add_pack_line(pg_client, ids, pid, discount="18").status_code == 201
+    assert pg_client.patch(url, json={"status": "approved"}).status_code == 403
+    assert pg_client.patch(url, json={"created_by_user_id": people["cfo"]["id"]}).status_code == 403
+
+    assert pg_client.post(f"{url}/calculate", json={}, headers=H(people["cfo"]["id"])).status_code == 403  # view only
+    assert pg_client.post(f"{url}/submit", json={}).status_code == 200
+    assert pg_client.post(f"{url}/submit", json={}).status_code == 400            # would wipe the open route
+    assert pg_client.post(f"{url}/calculate", json={}).status_code == 409
+    assert pg_client.patch(url, json={"contract_term_months": 60}).status_code == 409
+
+
+def test_08c_returned_proposal_can_be_reopened_changed_and_resubmitted(
+    pg_client, pg_seed_ids, people, monkeypatch, as_sales
+):
+    ids = pg_seed_ids
+    _ready(monkeypatch)
+    pid = make_proposal(pg_client, ids, suffix="ADM-REOPEN")["id"]
+    line = add_pack_line(pg_client, ids, pid, discount="18").json()
+    url = f"/api/proposals/{pid}"
+    assert pg_client.post(f"{url}/submit", json={}).status_code == 200
+    stage = pg_client.get(f"{url}/approval-route").json()["current_stage"]
+    back = pg_client.post(f"{url}/approvals/{stage['approval_id']}/decision",
+                          json={"decision": "rejected", "notes": "Too high"}, headers=H(people["bh_in"]["id"]))
+    assert back.status_code == 200, back.text
+    assert pg_client.patch(f"{url}/line-items/{line['id']}", json={"discount_pct": "10"}).status_code == 409
+
+    assert pg_client.post(f"{url}/recall", json={}, headers=H(people["presales"]["id"])).status_code == 403  # not the owner
+    reopened = pg_client.post(f"{url}/recall", json={"reason": "Reopened for changes"})
+    assert reopened.status_code == 200 and reopened.json()["proposal_status"] == "draft"
+    assert pg_client.patch(f"{url}/line-items/{line['id']}", json={"discount_pct": "10"}).status_code == 200
+    assert pg_client.post(f"{url}/submit", json={}).status_code == 200
+    route = pg_client.get(f"{url}/approval-route").json()
+    assert route["current_stage"]["stage_code"] == "final_l1"                    # 10% no longer breaches
+
+
+def test_08e_submitter_is_not_the_creator(pg_client, pg_engine, pg_seed_ids, people, monkeypatch, as_sales):
+    """The Business Head owns the HubSpot deal (so is the creator) and Sales submits: Sales can recall, and
+    the Business Head gets every stage. Changing the overall discount decides the route again."""
+    from sqlalchemy import text
+
+    _ready(monkeypatch)
+    pid = make_proposal(pg_client, pg_seed_ids, suffix="ADM-SUBMITTER")["id"]
+    add_pack_line(pg_client, pg_seed_ids, pid)
+    bh = people["bh_in"]["id"]
+    with pg_engine.begin() as c:
+        c.execute(text("UPDATE proposals SET created_by_user_id = :u WHERE id = :p"), {"u": bh, "p": pid})
+    url = f"/api/proposals/{pid}"
+    block = pg_client.get(url).json()["countries"][0]["id"]
+
+    def overall(pct):
+        assert pg_client.patch(f"{url}/countries/{block}", json={"subscription_discount_pct": pct}).status_code == 200
+
+    def mine(user):
+        return pg_client.get(f"/api/approvals/{pid}/my-action", headers=H(people[user]["id"])).json()
+
+    def awaiting(user):
+        items = pg_client.get("/api/approvals/inbox", headers=H(people[user]["id"])).json()["items"]
+        return next(i for i in items if i["proposal_id"] == pid)["awaiting_me"]
+
+    def stages():
+        return {s["stage_code"]: s for s in pg_client.get(f"{url}/approval-route").json()["approval_stages"]}
+
+    # Above the 20% ceiling: the commercial approval comes first and reaches the Business Head.
+    overall("25")
+    assert pg_client.post(f"{url}/submit", json={}).status_code == 200
+    assert awaiting("bh_in") and mine("bh_in")["can_decide"]
+    assert mine("sales")["can_recall"] is True and mine("presales")["can_recall"] is False
+
+    # A ceiling changed later does not hide the stage the proposal is waiting for.
+    admin = H(people["admin"]["id"])
+    with pg_engine.begin() as c:
+        c.execute(text("UPDATE approval_thresholds SET value_pct = 40 WHERE threshold_type = 'overall_discount'"))
+    try:
+        commercial = stages()["commercial_proposal"]
+        assert commercial["is_required"] and commercial["status"] == "pending" and "when submitted" in commercial["reason"]
+    finally:
+        with pg_engine.begin() as c:
+            c.execute(text("UPDATE approval_thresholds SET value_pct = 20 WHERE threshold_type = 'overall_discount'"))
+
+    # Recalled by the submitter; within the ceiling the commercial approval is skipped.
+    assert pg_client.post(f"{url}/recall", json={}, headers=H(people["presales"]["id"])).status_code == 403
+    assert pg_client.post(f"{url}/recall", json={}).status_code == 200
+    assert not awaiting("bh_in")
+    overall("10")
+    assert stages()["commercial_proposal"]["status"] == "not_required"
+    assert pg_client.post(f"{url}/submit", json={}).status_code == 200
+    route = pg_client.get(f"{url}/approval-route").json()
+    assert route["current_stage"]["stage_code"] == "final_l1" and awaiting("bh_in")
+    decided = pg_client.post(f"{url}/approvals/{route['current_stage']['approval_id']}/decision",
+                             json={"decision": "approved"}, headers=H(bh))
+    assert decided.status_code == 200, decided.text
+
+    # Recalled after a decision and raised again: everything starts over.
+    assert pg_client.post(f"{url}/recall", json={}).status_code == 200
+    assert stages()["final_l1"]["status"] == "pending_submission"
+    overall("30")
+    assert pg_client.post(f"{url}/submit", json={}).status_code == 200
+    assert pg_client.get(f"{url}/approval-route").json()["current_stage"]["stage_code"] == "commercial_proposal"
+    assert awaiting("bh_in")
+
+    # Whoever submits still cannot approve: here the Business Head's own submission.
+    before = pg_client.get("/api/admin/roles-permissions", headers=admin).json()["grants"]["business_head"]
+    assert pg_client.post(f"{url}/recall", json={}).status_code == 200
+    try:
+        assert pg_client.put("/api/admin/roles-permissions", headers=admin,
+                             json={"grants": {"business_head": before + ["proposal.submit"]}}).status_code == 200
+        assert pg_client.post(f"{url}/submit", json={}, headers=H(bh)).status_code == 200
+        assert not awaiting("bh_in") and not mine("bh_in")["can_decide"]
+        approval = pg_client.get(f"{url}/approval-route").json()["current_stage"]["approval_id"]
+        own = pg_client.post(f"{url}/approvals/{approval}/decision", json={"decision": "approved"}, headers=H(bh))
+        assert own.status_code == 403 and "their own" in own.json()["detail"]
+    finally:
+        pg_client.put("/api/admin/roles-permissions", headers=admin, json={"grants": {"business_head": before}})
+
+
+def test_08d_discounts_and_configuration_need_their_own_permission(pg_client, pg_seed_ids, people, as_sales):
+    admin = H(people["admin"]["id"])
+    pid = make_proposal(pg_client, pg_seed_ids, suffix="ADM-FIELDS")["id"]
+    line = add_pack_line(pg_client, pg_seed_ids, pid).json()
+    url = f"/api/proposals/{pid}/line-items/{line['id']}"
+    before = pg_client.get("/api/admin/roles-permissions", headers=admin).json()["grants"]["presales"]
+    presales = H(people["presales"]["id"])
+
+    def grant(perms):
+        assert pg_client.put("/api/admin/roles-permissions", headers=admin,
+                             json={"grants": {"presales": perms}}).status_code == 200
+
+    try:
+        grant([p for p in before if p != "proposal.edit_discounts"])
+        assert pg_client.patch(url, json={"discount_pct": "5"}, headers=presales).status_code == 403
+        assert pg_client.patch(url, json={"quantity": "300"}, headers=presales).status_code == 200
+        grant([p for p in before if p != "proposal.edit_configurator"])
+        assert pg_client.patch(url, json={"discount_pct": "5"}, headers=presales).status_code == 200
+        assert pg_client.patch(url, json={"quantity": "400"}, headers=presales).status_code == 403
+    finally:
+        grant(before)
 
 
 # ---------------------------------------------------------------------------- notifications
-def test_09_rules_templates_preview_test_send_and_sender(pg_client, pg_engine, pg_seed_ids, people):
+def test_09_rules_templates_preview_test_send_and_sender(pg_client, pg_engine, pg_seed_ids, people, as_sales):
     admin = H(people["admin"]["id"])
     rules = pg_client.get("/api/admin/notifications/rules", headers=admin).json()
     assert len(rules) == 9

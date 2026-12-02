@@ -8,7 +8,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Sparkles,
-  FileCheck,
   Plus,
   Trash2,
   Upload,
@@ -22,6 +21,7 @@ import { CatalogueTopNav } from '../catalogue/CatalogueTopNav'
 import { SummaryStrip } from '../catalogue/SummaryStrip'
 import { useProposal, getStoredProposalId, persistProposalId } from '../../context/ProposalContext'
 import {
+  getProposal,
   getProposalContent,
   updateProposalContent,
   uploadProposalAttachment,
@@ -31,10 +31,14 @@ import {
   getLatestCalculation,
 } from '../../api/proposalsApi'
 import { getCatalogueFamilies } from '../../api/catalogueApi'
-import { getMasterRoles, getServiceRates } from '../../api/ratesApi'
+import { getDeploymentModels, getMasterRoles, getServiceRates } from '../../api/ratesApi'
 import { formatMoney, readCalculationTotals } from '../../utils/calculationView'
+import { formatYears } from '../../utils/contractDuration'
+import { loadCatalogueMasters } from '../../utils/catalogueLookup'
+import { deserializeBackendProposal } from '../calculator/calculatorData'
 import { ProposalPreviewModal } from './ProposalPreviewModal'
 import { canEditContent, sessionRoleLabel } from '../../auth/session'
+import { PROPOSAL_LOCKED_MESSAGE, isProposalLocked } from '../../utils/proposalLock'
 
 export const SECTIONS_CONFIG = [
   {
@@ -68,15 +72,6 @@ export const SECTIONS_CONFIG = [
     description: 'Product fitment analysis, RFP compliance & attachments',
   },
 ]
-
-const DEFAULT_RATE_CARD = {
-  INR: 25000,
-  AED: 1500,
-  USD: 400,
-  EUR: 380,
-  GBP: 330,
-  SGD: 550,
-}
 
 // ---------------------------------------------------------------------------
 // Section Completion Calculation Pure Functions (Single Source of Truth)
@@ -207,9 +202,33 @@ export function ProposalContentPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const proposalIdParam = searchParams.get('proposalId')
-  const { clientInfo, setClientInfo, countryConfigs, calcApiResult } = useProposal()
+  const { clientInfo, setClientInfo, countryConfigs, setCountryConfigs, calcApiResult } = useProposal()
   const [loadedCurrency, setLoadedCurrency] = useState(null)
   const [calcTotals, setCalcTotals] = useState(null)
+  const [deploymentModels, setDeploymentModels] = useState([])
+
+  useEffect(() => {
+    let isMounted = true
+    async function loadDeploymentModels() {
+      try {
+        const rows = await getDeploymentModels()
+        if (isMounted && Array.isArray(rows)) setDeploymentModels(rows)
+      } catch (err) {
+        console.warn('Could not load deployment models:', err)
+      }
+    }
+    loadDeploymentModels()
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Names and terms as configured for each country (several countries may differ).
+  const distinct = (values) => [...new Set(values.filter(Boolean))].join(', ')
+  const deploymentNames = distinct(
+    (countryConfigs || []).map((c) => deploymentModels.find((d) => Number(d.id) === Number(c.deploymentModelId))?.name)
+  )
+  const contractTerms = distinct((countryConfigs || []).map((c) => formatYears(c.contractYears, '')))
 
   const storedId = getStoredProposalId()
   const proposalId = proposalIdParam || clientInfo?.proposalId || storedId || null
@@ -228,8 +247,7 @@ export function ProposalContentPage() {
     calcTotals?.currency ||
     calcApiResult?.currency ||
     countryConfigs?.[0]?.currency ||
-    'USD'
-  const defaultDayRate = DEFAULT_RATE_CARD[currency] || 400
+    ''
 
   // Active section tab (supports ?section=... or ?tab=... deep-linking from Review & Submit)
   const initialSectionParam = searchParams.get('section') || searchParams.get('tab')
@@ -241,7 +259,8 @@ export function ProposalContentPage() {
       : null
   }
   const [activeTab, setActiveTab] = useState(() => normalizeSectionKey(initialSectionParam) || 'executive_summary')
-  const canEdit = canEditContent()
+  const isLocked = isProposalLocked(clientInfo?.status)
+  const canEdit = canEditContent() && !isLocked
 
   useEffect(() => {
     const targetSection = normalizeSectionKey(searchParams.get('section') || searchParams.get('tab'))
@@ -327,6 +346,31 @@ export function ProposalContentPage() {
     [currentSectionsPayload]
   )
 
+  // Opened directly (a link or a refresh): load the proposal's client and countries, as the
+  // Summary page does. They feed the summary strip and the preview.
+  useEffect(() => {
+    if (!proposalId) return undefined
+    if (String(clientInfo?.proposalId) === String(proposalId) && (countryConfigs || []).length > 0) return undefined
+    let isMounted = true
+    async function loadProposal() {
+      try {
+        const [masters, saved] = await Promise.all([loadCatalogueMasters(), getProposal(proposalId)])
+        const latestCalc = await getLatestCalculation(proposalId).catch(() => null)
+        if (!isMounted) return
+        const restored = deserializeBackendProposal(saved, { masters, latestCalc })
+        setClientInfo((prev) => ({ ...prev, ...restored.clientInfo }))
+        setCountryConfigs(restored.countryConfigs)
+      } catch (err) {
+        console.warn('Could not load the proposal details for the content page:', err)
+      }
+    }
+    loadProposal()
+    return () => {
+      isMounted = false
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proposalId])
+
   // Load latest calculation snapshot for summary strip
   useEffect(() => {
     if (!proposalId) return
@@ -336,12 +380,12 @@ export function ProposalContentPage() {
       try {
         const snap = await getLatestCalculation(proposalId)
         if (isMounted && snap?.snapshot_payload) {
-          const t = readCalculationTotals(snap.snapshot_payload)
+          const t = readCalculationTotals(snap)
           setCalcTotals(t)
         }
       } catch (err) {
         if (calcApiResult) {
-          const t = readCalculationTotals(calcApiResult)
+          const t = readCalculationTotals(calcApiResult.data)
           setCalcTotals(t)
         }
       }
@@ -540,10 +584,17 @@ export function ProposalContentPage() {
     const clientName = clientInfo?.clientName || clientInfo?.companyName || 'Enterprise Client'
     const countryNames = (countryConfigs || []).map((c) => c.countryName || 'Primary').join(', ')
     const totalHeadcount = (countryConfigs || []).reduce((acc, c) => acc + (Number(c.headcount) || 0), 0)
-    const deployment = clientInfo?.deploymentModel || 'Cloud SaaS (MS Azure)'
-    const termMonths = clientInfo?.contractTermMonths || 36
 
-    const licenseText = `Licensed Software: Adrenalin HCM Cloud Edition\nDeployment Model: ${deployment}\nTerritory Coverage: ${countryNames || 'Primary territory'}\nTotal Employee Licenses: ${totalHeadcount ? totalHeadcount.toLocaleString() : 'Per Schedule'}\nContract Duration: ${termMonths} Months (${Math.round(termMonths / 12)} Years)`
+    // Only what is configured: a customer document must not state a default term or hosting model.
+    const licenseText = [
+      'Licensed Software: Adrenalin HCM',
+      deploymentNames && `Deployment Model: ${deploymentNames}`,
+      countryNames && `Territory Coverage: ${countryNames}`,
+      `Total Employee Licenses: ${totalHeadcount ? totalHeadcount.toLocaleString() : 'Per Schedule'}`,
+      contractTerms && `Contract Duration: ${contractTerms}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
 
     const planText = `Phase 1: Project Initiation, Environment Setup & Kick-off (Weeks 1-2)\nPhase 2: Functional Blueprinting, Business Process Mapping & Gap Analysis (Weeks 3-6)\nPhase 3: System Configuration, Data Migration & API Integration (Weeks 7-12)\nPhase 4: User Acceptance Testing (UAT) & End-User Training (Weeks 13-16)\nPhase 5: Production Cutover, Go-Live & Post Go-Live Hypercare Support (Weeks 17-20)`
 
@@ -619,7 +670,6 @@ export function ProposalContentPage() {
     (acc, i) => (i.chargeable ? acc + (Number(i.effort_days) || 0) : acc),
     0
   )
-  const indicativeChargeableAmount = totalChargeableEffort * defaultDayRate
 
   // ---------------------------------------------------------------------------
   // Handlers for Section 4: Terms & Conditions
@@ -681,11 +731,10 @@ export function ProposalContentPage() {
     try {
       const activeRates = await getServiceRates({ status: 'active' })
       if (Array.isArray(activeRates) && activeRates.length > 0) {
-        // Retrieve rates applicable to the proposal's deal currency
-        const matchingRates = activeRates.filter(
-          (sr) => sr.currency?.code?.toUpperCase() === currency?.toUpperCase()
+        // Only saved rates in the deal currency: a rate in another currency is not this price.
+        const ratesToUse = activeRates.filter(
+          (sr) => sr.currency?.code?.toUpperCase() === currency?.toUpperCase() && Number(sr.daily_rate) > 0
         )
-        const ratesToUse = matchingRates.length > 0 ? matchingRates : activeRates
 
         const seenRoles = new Set()
         const prefilled = []
@@ -694,7 +743,7 @@ export function ProposalContentPage() {
             seenRoles.add(sr.role_name)
             prefilled.push({
               role: sr.role_name,
-              rate_per_day: Number(sr.daily_rate) || defaultDayRate,
+              rate_per_day: Number(sr.daily_rate),
               currency,
             })
           }
@@ -710,10 +759,10 @@ export function ProposalContentPage() {
       console.warn('Could not fetch active service rates:', e)
     }
 
-    // Dynamic fallback to masterRoles using the deal currency
-    const prefilled = (masterRoles || []).map((r, idx) => ({
+    // No saved rate in this currency: list the roles and leave the rates for the user to enter.
+    const prefilled = (masterRoles || []).map((r) => ({
       role: r.name,
-      rate_per_day: Math.round(defaultDayRate * (1 + idx * 0.15)),
+      rate_per_day: 0,
       currency,
     }))
     const updated = { ...termsConditions, change_request_rates: prefilled }
@@ -759,15 +808,11 @@ export function ProposalContentPage() {
   }
 
   const handleInsertFitmentTemplate = () => {
+    // Wording only: the requirements, the fit and any compliance notes must come from a real evaluation.
+    const clientName = clientInfo?.clientName || clientInfo?.companyName || 'the customer'
     const updated = {
-      fitment_text:
-        'The proposed Adrenalin HCM platform fulfills 96% of enterprise business requirements out-of-the-box. The remaining 4% represents client-specific workflow configurations fully accommodated within the implementation timeline.',
-      customer_requirements:
-        'Multi-entity organizational hierarchy, localized payroll engines for operational territories, unified self-service mobile app, and automated biometric attendance sync.',
-      solution_fitment:
-        'Core HCM, Global Payroll, Talent Acquisition, Performance Management, and Employee Helpdesk modules completely satisfy the technical evaluation criteria.',
-      remarks:
-        'Cloud hosting hosted within Tier 4 Microsoft Azure data centers with continuous disaster recovery replication and ISO 27001 / SOC 2 certification.',
+      ...fitmentDocument,
+      fitment_text: `This section sets out how the proposed Adrenalin HCM platform addresses the requirements shared by ${clientName}. The requirements evaluated, the proposed solution and any remarks are listed below.`,
     }
     setFitmentDocument(updated)
     scheduleAutosave({ ...currentSectionsPayload, fitment_document: updated })
@@ -874,24 +919,24 @@ export function ProposalContentPage() {
   const activeSectionStatus = progressMetrics.sectionStatus[activeTab] || 'empty'
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[#F8FAFC] text-slate-800 font-sans">
+    <div className="h-full flex flex-col overflow-hidden bg-white text-slate-800 font-sans">
       {/* 1. Header & Navigation Top Nav */}
       <CatalogueTopNav activeSection="content" />
 
       {/* 2. Proposal Summary Strip (Sticky below workflow nav) */}
       <SummaryStrip
-        clientName={clientInfo?.clientName || clientInfo?.companyName || 'Enterprise Client'}
+        clientName={clientInfo?.clientName || clientInfo?.companyName || '—'}
         proposalCode={clientInfo?.proposalCode || (proposalId ? `PROP-${proposalId}` : null)}
         proposalStatus={clientInfo?.status || 'Draft'}
-        countriesValue={`${countryConfigs?.length || 1} Configured`}
-        productLinesValue={`${countryConfigs?.[0]?.productPacks?.length || 3} Modules`}
-        pricingFcv={calcTotals?.subscriptionContractFormatted || '—'}
-        servicesValue={calcTotals?.servicesFormatted || '—'}
-        grandTotal={calcTotals?.contractTotalFormatted || '—'}
+        countriesValue={`${countryConfigs?.length || 0} Configured`}
+        productLinesValue={`${(countryConfigs || []).reduce((n, c) => n + (c.families?.length || 0), 0)} Families`}
+        pricingFcv={formatMoney(calcTotals?.subscriptionContract, calcTotals?.currency)}
+        servicesValue={formatMoney(calcTotals?.services, calcTotals?.currency)}
+        grandTotal={formatMoney(calcTotals?.contractTotal, calcTotals?.currency)}
       />
 
       {/* 3. Main Workspace Body: Two-column layout with independent scrolling */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0 bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0 bg-white">
         {/* Left Sidebar: 5 Main Sections (Independently Scrollable) */}
         <aside
           aria-label="Proposal Content Sections"
@@ -899,7 +944,7 @@ export function ProposalContentPage() {
         >
           {/* Header & Overall Completion */}
           <div className="space-y-2 pb-4 border-b border-slate-100">
-            <div className="text-[10px] uppercase tracking-wider font-bold text-orange-600">
+            <div className="text-[10px] uppercase tracking-wider font-bold text-primary-600">
               Step 4 of 6 · Document Narrative
             </div>
             <h1 className="text-lg font-bold text-slate-900 leading-tight">Proposal Content</h1>
@@ -910,13 +955,13 @@ export function ProposalContentPage() {
                 <span className="font-bold text-slate-700 uppercase tracking-wide">
                   PROPOSAL CONTENT · {progressMetrics.overall}%
                 </span>
-                <span className="font-bold text-orange-600 font-mono">
+                <span className="font-bold text-primary-600 font-mono">
                   {progressMetrics.completedCount}/5
                 </span>
               </div>
               <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-orange-600 transition-all duration-300 rounded-full"
+                  className="h-full bg-primary-600 transition-all duration-300 rounded-full"
                   style={{ width: `${progressMetrics.overall}%` }}
                 />
               </div>
@@ -977,7 +1022,7 @@ export function ProposalContentPage() {
                   onClick={() => setActiveTab(sec.id)}
                   className={`w-full text-left p-3 rounded-xl border transition-all flex flex-col gap-2 cursor-pointer ${
                     isSelected
-                      ? 'bg-orange-50/60 border-orange-400 ring-2 ring-orange-200 shadow-2xs'
+                      ? 'bg-primary-50/60 border-primary-400 ring-2 ring-primary-200 shadow-2xs'
                       : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300'
                   }`}
                 >
@@ -988,9 +1033,9 @@ export function ProposalContentPage() {
                         isDone
                           ? 'bg-emerald-100 text-emerald-800'
                           : isInProgress
-                          ? 'bg-orange-100 text-orange-800 font-bold'
+                          ? 'bg-primary-100 text-primary-800 font-bold'
                           : isSelected
-                          ? 'bg-orange-600 text-white'
+                          ? 'bg-primary-600 text-white'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -999,7 +1044,7 @@ export function ProposalContentPage() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between">
-                        <span className={`text-[13px] font-bold ${isSelected ? 'text-orange-950' : 'text-slate-900'}`}>
+                        <span className={`text-[13px] font-bold ${isSelected ? 'text-primary-950' : 'text-slate-900'}`}>
                           {sec.title}
                         </span>
                         <span
@@ -1007,7 +1052,7 @@ export function ProposalContentPage() {
                             isDone
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : isInProgress
-                              ? 'bg-orange-50 text-orange-700 border border-orange-200'
+                              ? 'bg-primary-50 text-primary-700 border border-primary-200'
                               : 'bg-slate-100 text-slate-400'
                           }`}
                         >
@@ -1025,7 +1070,7 @@ export function ProposalContentPage() {
                     <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                       <div
                         className={`h-full transition-all duration-300 rounded-full ${
-                          isDone ? 'bg-emerald-600' : 'bg-orange-500'
+                          isDone ? 'bg-emerald-600' : 'bg-primary-500'
                         }`}
                         style={{ width: `${pct}%` }}
                       />
@@ -1041,9 +1086,9 @@ export function ProposalContentPage() {
             <button
               type="button"
               onClick={handleExportDocx}
-              className="w-full py-2 px-3 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+              className="w-full py-2 px-3 bg-white border border-primary-600 text-primary-600 rounded-full text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
             >
-              <Download className="w-3.5 h-3.5 text-orange-600" />
+              <Download className="w-3.5 h-3.5 text-primary-600" />
               Download Word Proposal (.docx)
             </button>
           </div>
@@ -1073,7 +1118,10 @@ export function ProposalContentPage() {
               <div role="status" className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-[12px] text-amber-900 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
                 <span>
-                  <strong>Read-Only Mode:</strong> Your role ({sessionRoleLabel()}) has view access. Proposal content editing and attachment uploads are restricted to Sales, Presales, and Legal roles.
+                  <strong>Read-Only Mode:</strong>{' '}
+                {isLocked
+                  ? PROPOSAL_LOCKED_MESSAGE
+                  : `Your role (${sessionRoleLabel()}) has view access. An Admin can allow editing on Roles & Permissions.`}
                 </span>
               </div>
             )}
@@ -1084,7 +1132,7 @@ export function ProposalContentPage() {
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600 font-bold font-mono text-xl shadow-2xs">
+                  <div className="w-12 h-12 rounded-xl bg-primary-50 border border-primary-200 flex items-center justify-center text-primary-600 font-bold font-mono text-xl shadow-2xs">
                     {progressMetrics.overall}%
                   </div>
                   <div>
@@ -1115,7 +1163,7 @@ export function ProposalContentPage() {
                       aria-label="Save Content"
                       onClick={() => triggerSave(currentSectionsPayload)}
                       disabled={saveStatus === 'saving'}
-                      className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+                      className="px-3.5 py-2 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs disabled:opacity-50 hover:border-primary-400 hover:text-primary-400"
                     >
                       <Save className="w-3.5 h-3.5 text-slate-600" />
                       {saveStatus === 'saving' ? 'Saving...' : 'Save Content'}
@@ -1128,7 +1176,7 @@ export function ProposalContentPage() {
               <div className="space-y-1">
                 <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-orange-600 transition-all duration-300 rounded-full"
+                    className="h-full bg-primary-600 transition-all duration-300 rounded-full"
                     style={{ width: `${progressMetrics.overall}%` }}
                     role="progressbar"
                     aria-valuenow={progressMetrics.overall}
@@ -1138,7 +1186,7 @@ export function ProposalContentPage() {
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
                   <span>0% · Empty</span>
-                  <span className="font-bold text-orange-600">{progressMetrics.overall}%</span>
+                  <span className="font-bold text-primary-600">{progressMetrics.overall}%</span>
                   <span>100% · Complete</span>
                 </div>
               </div>
@@ -1149,7 +1197,7 @@ export function ProposalContentPage() {
               <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-6">
                 <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-orange-600 font-bold text-[11px] uppercase tracking-wider">
+                    <div className="flex items-center gap-2 text-primary-600 font-bold text-[11px] uppercase tracking-wider">
                       <FileText className="w-4 h-4" />
                       Section 01
                     </div>
@@ -1177,9 +1225,9 @@ export function ProposalContentPage() {
                       <button
                         type="button"
                         onClick={handleInsertExecTemplate}
-                        className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                        className="px-3.5 py-2 bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                        <Sparkles className="w-3.5 h-3.5 text-primary-600" />
                         Insert Template
                       </button>
                     )}
@@ -1202,7 +1250,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleExecChange('customer_introduction', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Describe customer identity, company footprint, industry segment, and commercial engagement context..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1224,7 +1272,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleExecChange('customer_objectives', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Specify business outcomes, customer expectations, and operational problems to solve..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1246,7 +1294,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleExecChange('value_proposition', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Explain why Adrenalin is uniquely qualified, key solution differentiators, and strategic benefits..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1268,7 +1316,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleExecChange('conclusion', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Summary of proposed engagement, expected business value, and formal closing statement..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1281,7 +1329,7 @@ export function ProposalContentPage() {
               <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-6">
                 <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-orange-600 font-bold text-[11px] uppercase tracking-wider">
+                    <div className="flex items-center gap-2 text-primary-600 font-bold text-[11px] uppercase tracking-wider">
                       <FileText className="w-4 h-4" />
                       Section 02
                     </div>
@@ -1309,9 +1357,9 @@ export function ProposalContentPage() {
                       <button
                         type="button"
                         onClick={handleInsertConfiguratorSummary}
-                        className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                        className="px-3.5 py-2 bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                        <Sparkles className="w-3.5 h-3.5 text-primary-600" />
                         Insert summary from Configurator
                       </button>
                     )}
@@ -1334,7 +1382,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleScopeChange('license', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Licensed products, modules, licensed headcount, deployment model, and contract duration..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1356,7 +1404,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleScopeChange('implementation_plan', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Implementation phases, key rollout activities, gateway milestones, and estimated delivery timelines..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1378,7 +1426,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleScopeChange('implementation_approach', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Methodology (ARM), project steering committee cadence, and customer counterpart responsibilities..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1400,7 +1448,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleScopeChange('in_scope', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Detail specific deliverables, tasks performed by Adrenalin consultants, and project acceptance criteria..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1422,7 +1470,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleScopeChange('out_of_scope', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Explicit exclusions, external dependencies, and operational boundary assumptions..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1435,7 +1483,7 @@ export function ProposalContentPage() {
               <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-6">
                 <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-orange-600 font-bold text-[11px] uppercase tracking-wider">
+                    <div className="flex items-center gap-2 text-primary-600 font-bold text-[11px] uppercase tracking-wider">
                       <FileText className="w-4 h-4" />
                       Section 03
                     </div>
@@ -1467,7 +1515,7 @@ export function ProposalContentPage() {
                         checked={customizationIntegration.none_required}
                         onChange={handleToggleNoneRequired}
                         disabled={!canEdit}
-                        className="w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500 disabled:opacity-50"
+                        className="w-4 h-4 text-primary-600 rounded border-slate-300 focus:ring-primary-500 disabled:opacity-50"
                       />
                       <span>None Required (OOB Standard)</span>
                     </label>
@@ -1488,10 +1536,10 @@ export function ProposalContentPage() {
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Effort (Days)</span>
                     <div className="text-xl font-bold font-mono text-slate-900 mt-0.5">{totalEffortDays} Days</div>
                   </div>
-                  <div className="p-3.5 bg-orange-50/70 rounded-xl border border-orange-200">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-orange-800">Indicative Chargeable</span>
-                    <div className="text-lg font-bold font-mono text-orange-700 mt-0.5">
-                      {formatMoney(indicativeChargeableAmount, currency)}
+                  <div className="p-3.5 bg-primary-50/70 rounded-xl border border-primary-200">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary-800">Chargeable Effort (Days)</span>
+                    <div className="text-lg font-bold font-mono text-primary-700 mt-0.5">
+                      {totalChargeableEffort} Days
                     </div>
                   </div>
                 </div>
@@ -1508,17 +1556,17 @@ export function ProposalContentPage() {
                           <button
                             type="button"
                             onClick={() => handleAddCustomizationRow('Customization')}
-                            className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                            className="px-2.5 py-1 bg-white border border-primary-600 text-primary-600 text-[11px] font-semibold rounded-full flex items-center gap-1 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
                           >
-                            <Plus className="w-3.5 h-3.5 text-orange-600" />
+                            <Plus className="w-3.5 h-3.5 text-primary-600" />
                             Add Customization
                           </button>
                           <button
                             type="button"
                             onClick={() => handleAddCustomizationRow('Integration')}
-                            className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                            className="px-2.5 py-1 bg-white border border-primary-600 text-primary-600 text-[11px] font-semibold rounded-full flex items-center gap-1 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
                           >
-                            <Plus className="w-3.5 h-3.5 text-orange-600" />
+                            <Plus className="w-3.5 h-3.5 text-primary-600" />
                             Add Integration
                           </button>
                         </div>
@@ -1634,7 +1682,7 @@ export function ProposalContentPage() {
                                     checked={item.chargeable}
                                     onChange={(e) => handleUpdateItem(idx, 'chargeable', e.target.checked)}
                                     disabled={!canEdit}
-                                    className="w-4 h-4 text-orange-600 rounded border-slate-300"
+                                    className="w-4 h-4 text-primary-600 rounded border-slate-300"
                                   />
                                 </td>
                                 <td className="p-2 text-center">
@@ -1667,7 +1715,7 @@ export function ProposalContentPage() {
               <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-6">
                 <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-orange-600 font-bold text-[11px] uppercase tracking-wider">
+                    <div className="flex items-center gap-2 text-primary-600 font-bold text-[11px] uppercase tracking-wider">
                       <FileText className="w-4 h-4" />
                       Section 04
                     </div>
@@ -1697,9 +1745,9 @@ export function ProposalContentPage() {
                       <button
                         type="button"
                         onClick={handleInsertTermsTemplate}
-                        className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                        className="px-3.5 py-2 bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                        <Sparkles className="w-3.5 h-3.5 text-primary-600" />
                         Insert Template
                       </button>
                     )}
@@ -1722,7 +1770,7 @@ export function ProposalContentPage() {
                     onChange={(e) => handleTermsChange('commercial_tc', e.target.value)}
                     readOnly={!canEdit}
                     placeholder="Specify applicable taxes, billing frequency, cloud infrastructure assumptions, and SLA standards..."
-                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-2xs leading-relaxed ${
+                    className={`w-full p-3 bg-white border border-slate-300 rounded-xl text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 shadow-2xs leading-relaxed ${
                       !canEdit ? 'bg-slate-50 text-slate-600 cursor-default' : ''
                     }`}
                   />
@@ -1751,9 +1799,9 @@ export function ProposalContentPage() {
                         <button
                           type="button"
                           onClick={handleAddMilestone}
-                          className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                          className="px-2.5 py-1 bg-white border border-primary-600 text-primary-600 text-[11px] font-semibold rounded-full flex items-center gap-1 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
                         >
-                          <Plus className="w-3.5 h-3.5 text-orange-600" />
+                          <Plus className="w-3.5 h-3.5 text-primary-600" />
                           Add Milestone
                         </button>
                       )}
@@ -1775,7 +1823,7 @@ export function ProposalContentPage() {
                             value={m.milestone || ''}
                             onChange={(e) => handleUpdateMilestone(idx, 'milestone', e.target.value)}
                             disabled={!canEdit}
-                            className="flex-1 px-3 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                            className="flex-1 px-3 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-primary-500 shadow-2xs"
                           />
                           <div className="flex items-center gap-1.5 w-28">
                             <input
@@ -1786,7 +1834,7 @@ export function ProposalContentPage() {
                               value={m.percentage ?? 0}
                               onChange={(e) => handleUpdateMilestone(idx, 'percentage', e.target.value)}
                               disabled={!canEdit}
-                              className="w-full px-2 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[13px] text-slate-900 font-mono font-bold text-right focus:outline-none focus:border-orange-500 shadow-2xs"
+                              className="w-full px-2 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[13px] text-slate-900 font-mono font-bold text-right focus:outline-none focus:border-primary-500 shadow-2xs"
                             />
                             <span className="text-slate-500 font-mono text-[12px] font-semibold">%</span>
                           </div>
@@ -1845,7 +1893,7 @@ export function ProposalContentPage() {
                         <label className="text-[12px] font-bold text-slate-700">
                           C. Change Request Rates
                         </label>
-                        <span className="text-[12px] font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded border border-orange-200">
+                        <span className="text-[12px] font-bold text-primary-600 bg-primary-50 px-2 py-0.5 rounded border border-primary-200">
                           Rate / Day ({currency})
                         </span>
                       </div>
@@ -1859,18 +1907,18 @@ export function ProposalContentPage() {
                         <button
                           type="button"
                           onClick={handlePrefillRateCard}
-                          className="px-2.5 py-1 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                          className="px-2.5 py-1 bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                          <Sparkles className="w-3.5 h-3.5 text-primary-600" />
                           Prefill from Rate Card
                         </button>
                         <button
                           type="button"
                           aria-label="Add Role"
                           onClick={handleAddCrRole}
-                          className="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-md flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                          className="px-2.5 py-1 bg-white border border-primary-600 text-primary-600 text-[11px] font-semibold rounded-full flex items-center gap-1 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
                         >
-                          <Plus className="w-3.5 h-3.5 text-orange-600" />
+                          <Plus className="w-3.5 h-3.5 text-primary-600" />
                           + Role
                         </button>
                       </div>
@@ -1892,7 +1940,7 @@ export function ProposalContentPage() {
                             value={cr.role || ''}
                             onChange={(e) => handleUpdateCrRole(idx, 'role', e.target.value)}
                             disabled={!canEdit}
-                            className="flex-1 px-3 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[12px] font-semibold text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                            className="flex-1 px-3 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[12px] font-semibold text-slate-900 focus:outline-none focus:border-primary-500 shadow-2xs"
                           />
                           <div className="flex items-center gap-1.5 w-36">
                             <input
@@ -1902,7 +1950,7 @@ export function ProposalContentPage() {
                               value={cr.rate_per_day ?? 0}
                               onChange={(e) => handleUpdateCrRole(idx, 'rate_per_day', e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
                               disabled={!canEdit}
-                              className="w-full px-2 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[12px] font-mono font-bold text-right text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                              className="w-full px-2 py-1.5 bg-white disabled:bg-slate-50 border border-slate-300 rounded-lg text-[12px] font-mono font-bold text-right text-slate-900 focus:outline-none focus:border-primary-500 shadow-2xs"
                             />
                             <span className="text-slate-500 font-mono text-[11px] font-bold">{cr.currency || currency}</span>
                           </div>
@@ -1971,7 +2019,7 @@ export function ProposalContentPage() {
               <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-6">
                 <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-orange-600 font-bold text-[11px] uppercase tracking-wider">
+                    <div className="flex items-center gap-2 text-primary-600 font-bold text-[11px] uppercase tracking-wider">
                       <FileText className="w-4 h-4" />
                       Section 05
                     </div>
@@ -2001,45 +2049,12 @@ export function ProposalContentPage() {
                       <button
                         type="button"
                         onClick={handleInsertFitmentTemplate}
-                        className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                        className="px-3.5 py-2 bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                        <Sparkles className="w-3.5 h-3.5 text-primary-600" />
                         Insert Template
                       </button>
                     )}
-                  </div>
-                </div>
-
-                {/* Fitment Stats Overview Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-[14px]">
-                      96%
-                    </div>
-                    <div>
-                      <div className="text-[13px] font-bold text-emerald-950">Standard Fitment</div>
-                      <div className="text-[11px] text-emerald-700">148 of 154 requirements met OOB</div>
-                    </div>
-                  </div>
-
-                  <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-xl flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-[14px]">
-                      4%
-                    </div>
-                    <div>
-                      <div className="text-[13px] font-bold text-blue-950">Configurable Workflows</div>
-                      <div className="text-[11px] text-blue-700">Configured via standard admin tools</div>
-                    </div>
-                  </div>
-
-                  <div className="p-4 bg-orange-50/70 border border-orange-200 rounded-xl flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-lg bg-orange-600 text-white flex items-center justify-center font-bold text-[14px]">
-                      <FileCheck className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-[13px] font-bold text-orange-950">Architecture Fit</div>
-                      <div className="text-[11px] text-orange-700">ISO 27001 & SOC 2 Certified</div>
-                    </div>
                   </div>
                 </div>
 
@@ -2116,7 +2131,7 @@ export function ProposalContentPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <label className="text-[12px] font-bold text-slate-700 flex items-center gap-1.5">
-                        <Paperclip className="w-4 h-4 text-orange-600" />
+                        <Paperclip className="w-4 h-4 text-primary-600" />
                         Fitment Attachments & RFP Matrices ({attachments.length})
                       </label>
                       <div className="text-[11px] text-slate-400">
@@ -2129,7 +2144,7 @@ export function ProposalContentPage() {
                         type="button"
                         disabled={isUploading}
                         onClick={() => fileInputRef.current?.click()}
-                        className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-400 text-white text-[12px] font-bold rounded-full flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         {isUploading ? 'Uploading...' : 'Upload Attachment'}
@@ -2158,7 +2173,7 @@ export function ProposalContentPage() {
                       {attachments.map((att) => (
                         <div key={att.id} className="p-3 flex items-center justify-between hover:bg-slate-50/50">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-800 flex items-center justify-center font-bold text-[11px] shrink-0 uppercase">
+                            <div className="w-8 h-8 rounded-lg bg-primary-100 text-primary-800 flex items-center justify-center font-bold text-[11px] shrink-0 uppercase">
                               {att.file_name?.split('.').pop() || 'DOC'}
                             </div>
                             <div className="min-w-0">
@@ -2206,7 +2221,7 @@ export function ProposalContentPage() {
               <button
                 type="button"
                 onClick={handlePreviousSection}
-                className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[13px] font-semibold rounded-lg flex items-center gap-2 transition-colors shadow-2xs cursor-pointer"
+                className="px-4 py-2 bg-white border border-primary-600 text-primary-600 text-[13px] font-semibold rounded-full flex items-center gap-2 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
               >
                 <ArrowLeft className="w-4 h-4" />
                 {currentSectionIndex > 0
@@ -2227,7 +2242,7 @@ export function ProposalContentPage() {
                 <button
                   type="button"
                   onClick={handleNextSection}
-                  className="px-6 py-2 bg-orange-600 hover:bg-orange-700 text-white text-[13px] font-semibold rounded-lg flex items-center gap-2 transition-all shadow-2xs cursor-pointer"
+                  className="px-6 py-2 bg-primary-600 hover:bg-primary-400 text-white text-[13px] font-bold rounded-full flex items-center gap-2 transition-all shadow-2xs cursor-pointer"
                 >
                   {currentSectionIndex < SECTIONS_CONFIG.length - 1
                     ? 'Next Section'
@@ -2248,8 +2263,7 @@ export function ProposalContentPage() {
           clientName: clientInfo?.clientName || clientInfo?.companyName,
           proposalCode: clientInfo?.proposalCode,
           proposalId,
-          deploymentModel: clientInfo?.deploymentModel,
-          contractDurationDisplay: clientInfo?.contractDurationDisplay,
+          deploymentModel: deploymentNames,
           totalHeadcount: (countryConfigs || []).reduce((acc, c) => acc + (Number(c.headcount) || 0), 0),
           status: clientInfo?.status,
         }}

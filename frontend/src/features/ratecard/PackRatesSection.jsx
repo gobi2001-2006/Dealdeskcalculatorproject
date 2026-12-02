@@ -80,7 +80,7 @@ export function PackRatesSection({
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center shrink-0">
             <Package className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
@@ -114,7 +114,7 @@ export function PackRatesSection({
           <button
             type="button"
             onClick={onOpenAddPackRate}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add Pack</span>
@@ -316,7 +316,7 @@ export function PackRatesSection({
                                   onUpdateRate(rate.id, fixedKey, e.target.value)
                                 }
                                 placeholder="0.00"
-                                className="w-28 px-2.5 py-1.5 text-right font-mono text-[13px] sm:text-[14px] border border-amber-200 rounded focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed bg-white"
+                                className="w-28 px-2.5 py-1.5 text-right font-mono text-[13px] sm:text-[14px] border border-amber-200 rounded focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed bg-white"
                               />
                             </div>
                           </td>
@@ -355,7 +355,7 @@ export function PackRatesSection({
                               onChange={(e) =>
                                 onUpdateRate(rate.id, fieldKey, e.target.value)
                               }
-                              className="w-28 px-2.5 py-1.5 text-right font-mono text-[13px] sm:text-[14px] border border-slate-200 rounded focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed bg-white"
+                              className="w-28 px-2.5 py-1.5 text-right font-mono text-[13px] sm:text-[14px] border border-slate-200 rounded focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed bg-white"
                             />
                           </div>
                         </td>
@@ -391,7 +391,7 @@ export function PackRatesSection({
             <button
               type="button"
               onClick={onOpenAddPackRate}
-              className="mt-2 text-[12px] font-semibold text-orange-600 hover:text-orange-700 underline cursor-pointer"
+              className="mt-2 text-[12px] font-semibold text-primary-600 hover:text-primary-700 underline cursor-pointer"
             >
               + Add Pack
             </button>

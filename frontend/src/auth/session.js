@@ -68,6 +68,20 @@ export function saveSession({ access_token: token, expires_in: expiresIn, user }
   return memory
 }
 
+/** Replace the signed-in user's details (GET /auth/me), keeping the token and where it is stored. */
+export function updateSessionUser(user) {
+  const session = getSession()
+  if (!session || !user || user.id !== session.user?.id) return
+  memory = { ...session, user }
+  for (const store of stores()) {
+    try {
+      if (store.getItem(KEY)) store.setItem(KEY, JSON.stringify(memory))
+    } catch {
+      /* the update still works for this page load (memory) */
+    }
+  }
+}
+
 export function clearSession() {
   memory = null
   for (const store of stores()) {
@@ -167,9 +181,12 @@ export function sessionRoleLabel() {
 export function landingPathFor(user) {
   const perms = new Set(user?.permissions || [])
   const approves = perms.has('approval.line_discount') || perms.has('approval.proposal_discount') || perms.has('approval.final_l1') || perms.has('approval.final_l2_legal') || perms.has('approval.final_l2_cfo')
-  const buildsProposals = perms.has('proposal.edit_configurator') || perms.has('proposal.import_hubspot')
-  if (approves && !buildsProposals) return '/approvals'
-  if (buildsProposals) return '/proposals/import'
+  // An Admin holds every page permission; start at the masters they maintain.
+  if (perms.has('admin.roles') && perms.has('admin.masters')) return '/catalogue'
+  // Importing a deal is where a proposal starts. An approver who may also edit (Legal) starts at the inbox.
+  if (perms.has('proposal.import_hubspot')) return '/proposals/import'
+  if (approves) return '/approvals'
+  if (perms.has('proposal.edit_configurator')) return '/calculator'
   if (perms.has('admin.masters')) return '/catalogue'
   if ([...perms].some((p) => p.startsWith('admin.'))) return '/admin'
   if (perms.has('proposal.view')) return '/proposals'

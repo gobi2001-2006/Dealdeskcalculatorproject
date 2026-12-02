@@ -209,39 +209,39 @@ export function CountryConfigCard({
       className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden transition-shadow hover:shadow-sm"
     >
       {/* Dark Navy Country Header */}
-      <header className="bg-[#0B1528] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
+      <header className="bg-primary-600 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-white/25">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200 shadow-2xs shrink-0">
-            <Globe className="w-4 h-4 text-orange-400" aria-hidden="true" />
+          <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/25 flex items-center justify-center text-white/85 shadow-2xs shrink-0">
+            <Globe className="w-4 h-4 text-secondary" aria-hidden="true" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-[16px] font-bold text-white tracking-wide">
                 {countryMaster.name}
               </h3>
-              <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-800 text-orange-400 border border-slate-700">
+              <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-white/10 text-secondary border border-white/25">
                 {countryCurrencyCode || 'No currency'}{countryCurrencySymbol ? ` (${countryCurrencySymbol})` : ''}
               </span>
             </div>
             {/* Header parameter badges */}
-            <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-300 flex-wrap">
-              <span className="px-2 py-0.5 rounded bg-slate-800/90 border border-slate-700/80 font-medium text-slate-200">
+            <div className="flex items-center gap-2 mt-1 text-[11px] text-white/85 flex-wrap">
+              <span className="px-2 py-0.5 rounded bg-white/10 border border-white/25 font-medium text-white/85">
                 {tierMaster ? tierMaster.name || tierMaster.code : 'Tier not set'}
               </span>
-              <span className="text-slate-600">•</span>
-              <span className="px-2 py-0.5 rounded bg-slate-800/90 border border-slate-700/80 font-medium text-slate-200">
+              <span className="text-white/75">•</span>
+              <span className="px-2 py-0.5 rounded bg-white/10 border border-white/25 font-medium text-white/85">
                 {deploymentMaster ? deploymentMaster.name : 'Deployment not set'}
               </span>
-              <span className="text-slate-600">•</span>
-              <span className="px-2 py-0.5 rounded bg-slate-800/90 border border-slate-700/80 font-medium text-orange-300">
+              <span className="text-white/75">•</span>
+              <span className="px-2 py-0.5 rounded bg-white/10 border border-white/25 font-medium text-secondary">
                 {isMastersLoading
                   ? 'Loading pricing model...'
                   : pricingModelMaster
                   ? pricingModelMaster.name
                   : 'Pricing model not set'}
               </span>
-              <span className="text-slate-600">•</span>
-              <span className="px-2 py-0.5 rounded bg-slate-800/90 border border-slate-700/80 font-medium text-slate-200">
+              <span className="text-white/75">•</span>
+              <span className="px-2 py-0.5 rounded bg-white/10 border border-white/25 font-medium text-white/85">
                 {formatYears(countryConfig.contractYears)}
               </span>
             </div>
@@ -254,7 +254,7 @@ export function CountryConfigCard({
             <button
               type="button"
               onClick={onRemoveCountry}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium rounded-lg text-rose-300 hover:text-white hover:bg-rose-950/80 border border-rose-800/60 transition-colors focus:outline-none focus:ring-2 focus:ring-rose-500"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium rounded-lg text-white hover:text-white hover:bg-white/20 border border-white/60 transition-colors focus:outline-none focus:ring-2 focus:ring-rose-500"
               title={`Remove ${countryMaster.name} deployment`}
               aria-label={`Remove country ${countryMaster.name}`}
             >
@@ -283,7 +283,7 @@ export function CountryConfigCard({
               value={countryConfig.countryId ?? ''}
               onChange={(e) => handleCountryChange(e.target.value)}
               disabled={readOnly}
-              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
+              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-medium transition-colors"
             >
               <option value="">{countryList.length ? '-- Select country --' : '-- No countries loaded --'}</option>
               {countryList.map((c) => {
@@ -312,7 +312,7 @@ export function CountryConfigCard({
               value={countryConfig.pricingTierId ?? ''}
               onChange={(e) => handleTierChange(e.target.value)}
               disabled={readOnly}
-              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
+              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-medium transition-colors"
             >
               <option value="">{tierList.length ? '-- Select tier --' : '-- No tiers loaded --'}</option>
               {tierList.map((tier) => (
@@ -338,7 +338,7 @@ export function CountryConfigCard({
               value={countryConfig.deploymentModelId ?? ''}
               onChange={(e) => handleDeploymentChange(e.target.value)}
               disabled={readOnly}
-              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
+              className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-medium transition-colors"
             >
               <option value="">{deploymentList.length ? '-- Select deployment --' : '-- None loaded --'}</option>
               {deploymentList.map((dep) => (
@@ -367,7 +367,7 @@ export function CountryConfigCard({
               className={`w-full h-10 px-3.5 text-[14px] rounded-lg border bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:ring-2 font-medium transition-colors ${
                 pricingModelError
                   ? 'border-rose-400 focus:ring-rose-200'
-                  : 'border-slate-300 focus:border-orange-500 focus:ring-orange-100'
+                  : 'border-slate-300 focus:border-primary-500 focus:ring-primary-100'
               }`}
               aria-invalid={Boolean(pricingModelError)}
             >
@@ -420,7 +420,7 @@ export function CountryConfigCard({
               className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono focus:outline-none focus:ring-2 ${
                 termError
                   ? 'border-rose-400 focus:ring-rose-200'
-                  : 'border-slate-300 focus:border-orange-500 focus:ring-orange-100'
+                  : 'border-slate-300 focus:border-primary-500 focus:ring-primary-100'
               }`}
               aria-invalid={Boolean(termError)}
             />
@@ -465,7 +465,7 @@ export function CountryConfigCard({
                 })
               }}
               disabled={readOnly}
-              className="w-40 h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-right shadow-2xs"
+              className="w-40 h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono font-bold focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 text-right shadow-2xs"
             />
             <span className="text-[12px] font-semibold text-slate-600 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 shadow-2xs">
               {volumeLabel.unit}
@@ -479,7 +479,7 @@ export function CountryConfigCard({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div>
             <h4 className="text-[16px] font-bold text-slate-900 tracking-tight flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-orange-600" aria-hidden="true" />
+              <Layers className="w-4 h-4 text-primary-600" aria-hidden="true" />
               <span>Configured Product Families ({(countryConfig.families || []).length})</span>
             </h4>
             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -503,7 +503,7 @@ export function CountryConfigCard({
                   handleAddFamily(e.target.value)
                   e.target.value = ''
                 }}
-                className="h-9 px-3.5 text-[12px] rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold focus:outline-none focus:border-orange-500 shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
+                className="h-9 px-3.5 text-[12px] rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold focus:outline-none focus:border-primary-500 shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 <option value="" disabled>
                   + Add Product Family...

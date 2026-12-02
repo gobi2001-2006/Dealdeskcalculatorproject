@@ -14,9 +14,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.admin import RolePermission, AdminSetting, ApprovalWorkflowStage, Region
+from app.models.admin import AdminSetting, ApprovalWorkflowStage, Region
 from app.models.governance import ApprovalThreshold, AuditLog, Role, User, UserRole
 from app.models.master_data import Country
+from app.services import permission_service
 from app.services.authentication import normalize_email
 from app.services.notification_service import SENDER_FIELDS, SENDER_KEY
 from app.services.permission_service import ADMIN_ROLE_CODES
@@ -368,13 +369,9 @@ def get_workflow(db: Session) -> dict:
 
 def submitter_roles(db: Session) -> list[dict]:
     """Roles holding 'proposal.submit' (Roles & Permissions), for the route preview."""
-    rows = db.execute(
-        select(Role.code, Role.name)
-        .join(RolePermission, RolePermission.role_id == Role.id)
-        .where(RolePermission.permission_code == "proposal.submit")
-        .order_by(Role.id)
-    ).all()
-    return [{"code": code, "label": name} for code, name in rows]
+    matrix = permission_service.get_matrix(db)
+    return [{"code": r["code"], "label": r["label"]} for r in matrix["roles"]
+            if "proposal.submit" in matrix["grants"].get(r["code"], [])]
 
 
 def _pct(value: Any, label: str) -> Decimal:

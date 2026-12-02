@@ -25,7 +25,7 @@ import {
 import { CatalogueTopNav } from '../catalogue/CatalogueTopNav'
 import { SummaryStrip } from '../catalogue/SummaryStrip'
 import { useProposal } from '../../context/ProposalContext'
-import { readCalculationTotals } from '../../utils/calculationView'
+import { formatMoney, readCalculationTotals } from '../../utils/calculationView'
 import { getCatalogueFamilies } from '../../api/catalogueApi'
 import {
   getHubspotStatus,
@@ -36,7 +36,6 @@ import {
   getHubspotFieldOptions,
 } from '../../api/hubspotApi'
 import { getCountries, getCurrencies } from '../../api/ratesApi'
-import { adminApi } from '../../api/adminApi'
 import { canImportHubspot } from '../../auth/session'
 
 /** Keep the current value selectable even when it is not one of the listed options. */
@@ -52,6 +51,14 @@ function matchCountry(name, countries) {
   const key = String(name).trim().toLowerCase()
   return countries.find((c) => c.toLowerCase() === key) || ''
 }
+
+const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
+
+function FieldHint({ children }) {
+  return children ? <p className="mt-1 text-[11px] text-amber-800">{children}</p> : null
+}
+
+const EMPTY_IN_HUBSPOT = 'Not filled in on the HubSpot deal. Choose it here.'
 
 export function HubSpotImportPage() {
   const navigate = useNavigate()
@@ -70,14 +77,14 @@ export function HubSpotImportPage() {
   // Live Master Data
   const [availableCountries, setAvailableCountries] = useState([])
   const [availableCurrencies, setAvailableCurrencies] = useState([])
-  const [availableRegions, setAvailableRegions] = useState([])
-  const [availableSubRegions, setAvailableSubRegions] = useState([])
+  // { regions: Admin regions [{ name, sub_regions }], region_adr / sub_region_adr: HubSpot's own choices }
+  const [fieldOptions, setFieldOptions] = useState({})
 
   // HubSpot integration status
   const [hubspotStatus, setHubspotStatus] = useState({
     configured: false,
-    is_mock: true,
-    mode: 'mock',
+    is_mock: false,
+    mode: 'unknown',
     message: 'Connecting to CRM service...',
     checked: false,
   })
@@ -129,7 +136,7 @@ export function HubSpotImportPage() {
 
   // Calculation totals for the SummaryStrip
   const calcTotals = useMemo(() => {
-    return readCalculationTotals(calcApiResult)
+    return readCalculationTotals(calcApiResult?.data)
   }, [calcApiResult])
 
   // Resolve product families to display in cards and summary strip
@@ -165,6 +172,31 @@ export function HubSpotImportPage() {
       JSON.stringify(contacts) !== JSON.stringify(initialDealSnapshot.contacts)
     return formChanged || contactsChanged
   }, [dealForm, contacts, initialDealSnapshot])
+
+  // Region decides the Business Head, so the choices are the Admin's active regions; HubSpot's own
+  // list is used only while none is set up. Sub-regions follow the chosen region.
+  const labels = (list) => (Array.isArray(list) ? list.map((o) => o.label).filter(Boolean) : [])
+  const adminRegions = Array.isArray(fieldOptions.regions) ? fieldOptions.regions : []
+  const adminRegion = adminRegions.find((r) => same(r.name, dealForm.region))
+  const availableRegions = adminRegions.length > 0 ? adminRegions.map((r) => r.name) : labels(fieldOptions.region_adr)
+  const availableSubRegions = adminRegion?.sub_regions?.length ? adminRegion.sub_regions : labels(fieldOptions.sub_region_adr)
+
+  const hubspotCountry = selectedDeal?.country || selectedDeal?.company?.country
+  const unknownCountry = dealForm.country
+    ? availableCountries.length > 0 && !availableCountries.includes(dealForm.country) && dealForm.country
+    : hubspotCountry
+  let countryHint = null
+  if (unknownCountry) {
+    countryHint = `HubSpot has "${unknownCountry}", which is not in your country list. Choose the matching country, or rename or add it on Rate Card & Masters.`
+  } else if (!dealForm.country) {
+    countryHint = EMPTY_IN_HUBSPOT
+  }
+  let regionHint = null
+  if (!dealForm.region) {
+    regionHint = `${EMPTY_IN_HUBSPOT} It decides the Business Head who approves.`
+  } else if (!adminRegion && Array.isArray(fieldOptions.regions)) {
+    regionHint = `"${dealForm.region}" is not an active region on Admin → Approval Workflow, so no Business Head is assigned. Choose one from the list.`
+  }
 
   // Resolve primary contact
   const primaryContact = useMemo(() => {
@@ -235,28 +267,9 @@ export function HubSpotImportPage() {
       })
       .catch(() => {})
 
-    // Region and sub-region choices come from the HubSpot deal properties (region_adr,
-    // sub_region_adr); the Admin regions master is used when HubSpot has none (mock mode).
     getHubspotFieldOptions()
       .then((opts) => {
-        if (!isMounted) return
-        const labels = (list) => (Array.isArray(list) ? list.map((o) => o.label).filter(Boolean) : [])
-        const regs = labels(opts.region_adr)
-        const subs = labels(opts.sub_region_adr)
-        if (subs.length > 0) setAvailableSubRegions(subs)
-        if (regs.length > 0) {
-          setAvailableRegions(regs)
-          return
-        }
-        adminApi
-          .listRegions()
-          .then((res) => {
-            if (Array.isArray(res)) {
-              const fromAdmin = res.map((r) => r.name || r.code).filter(Boolean)
-              if (fromAdmin.length > 0 && isMounted) setAvailableRegions(fromAdmin)
-            }
-          })
-          .catch(() => {})
+        if (isMounted) setFieldOptions(opts || {})
       })
       .catch(() => {})
 
@@ -282,9 +295,9 @@ export function HubSpotImportPage() {
         } else {
           setHubspotStatus({
             configured: false,
-            is_mock: true,
-            mode: 'mock',
-            message: 'Running in Development Mock CRM mode with sample data.',
+            is_mock: false,
+            mode: 'unknown',
+            message: 'The HubSpot connection could not be checked.',
             checked: true,
           })
         }
@@ -335,7 +348,7 @@ export function HubSpotImportPage() {
                   if (isMounted && dealDetails) {
                     populateDealIntoForm({
                       ...dealDetails,
-                      ...syncStatus,
+                      ...Object.fromEntries(Object.entries(syncStatus).filter(([, v]) => v !== null && v !== undefined && v !== '')),
                       product_family_ids: syncStatus.product_family_ids || dealDetails.product_family_ids,
                       products: syncStatus.products || dealDetails.products,
                     }, loadedFams)
@@ -772,6 +785,7 @@ export function HubSpotImportPage() {
       // Update proposal context (Requirement 9: Pass selected families and CRM details to Configurator)
       setClientInfo((prev) => ({
         ...prev,
+        needsLoad: true, // the configurator loads the rest from the saved proposal
         proposalId: result.proposal_id,
         proposalCode: result.proposal_code,
         dealId: result.deal_id,
@@ -912,7 +926,7 @@ export function HubSpotImportPage() {
   }
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[#F8FAFC] text-slate-800 font-sans">
+    <div className="h-full flex flex-col overflow-hidden bg-white text-slate-800 font-sans">
       {/* 1. Header & Navigation Top Nav */}
       <CatalogueTopNav activeSection="hubspot" />
 
@@ -921,11 +935,11 @@ export function HubSpotImportPage() {
         clientName={importedDealData?.company_name || clientInfo?.clientName || clientInfo?.companyName || dealForm.company_name || '—'}
         proposalCode={importedDealData?.proposal_code || clientInfo?.proposalCode || (effectiveProposalId ? `PROP-${effectiveProposalId}` : null)}
         proposalStatus={clientInfo?.status || 'Draft'}
-        countriesValue={`${countryConfigs?.length || 1} Configured`}
-        productLinesValue={`${displayFamilies.length || dealForm.selected_family_ids?.length || countryConfigs?.[0]?.productPacks?.length || 3} Modules`}
-        pricingFcv={calcTotals?.subscriptionContractFormatted || '—'}
-        servicesValue={calcTotals?.servicesFormatted || '—'}
-        grandTotal={calcTotals?.contractTotalFormatted || '—'}
+        countriesValue={`${countryConfigs?.length || 0} Configured`}
+        productLinesValue={`${displayFamilies.length} Families`}
+        pricingFcv={formatMoney(calcTotals?.subscriptionContract, calcTotals?.currency)}
+        servicesValue={formatMoney(calcTotals?.services, calcTotals?.currency)}
+        grandTotal={formatMoney(calcTotals?.contractTotal, calcTotals?.currency)}
       />
 
       {/* Read-Only Notice Banner when user lacks import permissions */}
@@ -939,7 +953,7 @@ export function HubSpotImportPage() {
       {/* 3. Top Connection Status & Notification Bar */}
       <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-primary-600">
             Step 1 of 6 · CRM Integration
           </div>
 
@@ -949,7 +963,7 @@ export function HubSpotImportPage() {
           {hubspotStatus.configured ? (
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Connected to HubSpot · Portal 24318876
+              Connected to HubSpot
             </div>
           ) : (
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold">
@@ -968,9 +982,9 @@ export function HubSpotImportPage() {
               type="button"
               onClick={handleResync}
               disabled={isResyncing}
-              className="px-3 py-1 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+              className="px-3 py-1 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs hover:border-primary-400 hover:text-primary-400"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isResyncing ? 'animate-spin text-orange-600' : 'text-slate-500'}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isResyncing ? 'animate-spin text-primary-600' : 'text-slate-500'}`} />
               Re-sync from HubSpot
             </button>
           )}
@@ -978,7 +992,7 @@ export function HubSpotImportPage() {
             <button
               type="button"
               onClick={() => navigate(`/calculator?proposalId=${effectiveProposalId}`)}
-              className="px-3 py-1 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-800 text-[12px] font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+              className="px-3 py-1 bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-800 text-[12px] font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
             >
               Go to Configurator
               <ChevronRight className="w-3.5 h-3.5" />
@@ -989,7 +1003,7 @@ export function HubSpotImportPage() {
 
       {/* 4. Green Notification Bar (Section 8.3) */}
       {importedDealBanner && (
-        <div className="bg-emerald-500 text-white px-4 sm:px-6 py-2.5 text-[12px] font-medium flex items-center justify-between shrink-0 shadow-xs">
+        <div className="bg-emerald-600 text-white px-4 sm:px-6 py-2.5 text-[12px] font-medium flex items-center justify-between shrink-0 shadow-xs">
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
             <span className="font-bold tracking-wide">
@@ -1000,7 +1014,7 @@ export function HubSpotImportPage() {
             <span className="opacity-80">·</span>
             <span className="opacity-90">{importedDealBanner.importedAt} by {importedDealBanner.importedBy}</span>
             {hubspotStatus.is_mock && (
-              <span className="px-1.5 py-0.5 rounded bg-emerald-600/80 text-[10px] uppercase font-bold tracking-wider">
+              <span className="px-1.5 py-0.5 rounded bg-white/20 text-[10px] uppercase font-bold tracking-wider">
                 Demo
               </span>
             )}
@@ -1028,7 +1042,7 @@ export function HubSpotImportPage() {
       )}
 
       {/* 5. Main Content Area: Two-Column Workspace Layout */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0 bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0 bg-white">
         {/* =================================================================== */}
         {/* LEFT PANEL (~28–30% width) — FIND DEAL & OPEN DEALS                 */}
         {/* =================================================================== */}
@@ -1040,11 +1054,11 @@ export function HubSpotImportPage() {
           <div className="p-4 border-b border-slate-100 space-y-3 shrink-0">
             <div>
               <h2 className="text-[14px] font-bold text-slate-900 flex items-center gap-2">
-                <Search className="w-4 h-4 text-orange-600" />
+                <Search className="w-4 h-4 text-primary-600" />
                 Find deal
               </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Searches open deals in stages Qualified → Negotiation
+                Searches open deals, latest changes first
               </p>
             </div>
 
@@ -1057,7 +1071,7 @@ export function HubSpotImportPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   disabled={!canImport || isSearching}
-                  className="w-full pl-9 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[12px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  className="w-full pl-9 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-lg text-[12px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 focus:bg-white transition-colors disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                 />
                 {searchQuery && canImport && (
                   <button
@@ -1076,7 +1090,7 @@ export function HubSpotImportPage() {
                   disabled={!canImport || isSearching}
                   aria-label="Fetch from HubSpot"
                   title={!canImport ? "Search disabled in read-only mode" : "Fetch from HubSpot"}
-                  className="flex-1 py-2 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300 text-white font-semibold rounded-lg text-[12px] transition-colors flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
+                  className="flex-1 py-2 bg-primary-600 hover:bg-primary-400 disabled:bg-slate-300 text-white font-bold rounded-full text-[12px] transition-colors flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
                 >
                   {isSearching ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
                   <span>Fetch from HubSpot</span>
@@ -1113,7 +1127,7 @@ export function HubSpotImportPage() {
           <div className="flex-1 overflow-y-auto p-3 space-y-2.5 divide-y divide-transparent">
             {isLoadingDeal && (
               <div className="p-4 text-center text-[12px] text-slate-500 flex items-center justify-center gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin text-orange-600" />
+                <RefreshCw className="w-4 h-4 animate-spin text-primary-600" />
                 Loading deal details...
               </div>
             )}
@@ -1132,9 +1146,9 @@ export function HubSpotImportPage() {
 
               let cardClasses = 'bg-white hover:bg-slate-50/80 border-slate-200 hover:border-slate-300 shadow-2xs'
               if (isLinked) {
-                cardClasses = 'bg-orange-50/90 border-orange-500 ring-2 ring-orange-300 shadow-xs'
+                cardClasses = 'bg-primary-50/90 border-primary-500 ring-2 ring-primary-300 shadow-xs'
               } else if (isSelected) {
-                cardClasses = 'bg-orange-50/40 border-orange-400 ring-1 ring-orange-200 shadow-2xs'
+                cardClasses = 'bg-primary-50/40 border-primary-400 ring-1 ring-primary-200 shadow-2xs'
               }
 
               return (
@@ -1160,7 +1174,7 @@ export function HubSpotImportPage() {
                         #{deal.hubspot_deal_id}
                       </span>
                       {isLinked && (
-                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-600 text-white">
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary-600 text-white">
                           Linked
                         </span>
                       )}
@@ -1216,16 +1230,16 @@ export function HubSpotImportPage() {
         {/* =================================================================== */}
         <main
           aria-label="Review imported deal details and contacts"
-          className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 bg-[#F8FAFC]"
+          className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 bg-white"
         >
           {/* Testing Mode Notice for tests looking for string */}
-          {!hubspotStatus.configured && (
+          {hubspotStatus.is_mock && (
             <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-[12px] text-amber-900 flex items-start gap-3 shadow-2xs">
               <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <div className="font-bold text-amber-950">Development & Testing Mode Active</div>
                 <p className="text-[11px] text-amber-800 leading-relaxed">
-                  Real HubSpot token is not yet configured. Five realistic enterprise deals (Amazon #18452209731, Gulf Crest Bank, Straits Federal Bank, Savanna Telecom, and Deccan Steel) are active for development and end-to-end testing.
+                  HubSpot is not connected. The deals listed here are samples for testing, not real customers.
                 </p>
               </div>
             </div>
@@ -1260,7 +1274,7 @@ export function HubSpotImportPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/calculator?proposalId=${importedDealData.proposal_id || effectiveProposalId}`)}
-                  className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-[12px] rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-400 text-white font-bold text-[12px] rounded-full shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
                 >
                   <span>Proceed to Configurator</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1272,7 +1286,7 @@ export function HubSpotImportPage() {
                 <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
                   <div>
                     <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <Briefcase className="w-4 h-4 text-orange-600" />
+                      <Briefcase className="w-4 h-4 text-primary-600" />
                       Deal on this proposal
                     </h2>
                     <p className="text-[12px] text-slate-500 mt-0.5">
@@ -1286,7 +1300,7 @@ export function HubSpotImportPage() {
                     <button
                       type="button"
                       onClick={() => setIsPostImportView(false)}
-                      className="px-3 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold rounded-lg transition-colors cursor-pointer"
+                      className="px-3 py-1 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full transition-colors cursor-pointer hover:border-primary-400 hover:text-primary-400"
                     >
                       Edit Parameters
                     </button>
@@ -1360,9 +1374,9 @@ export function HubSpotImportPage() {
                         {displayFamilies.map((fam) => (
                           <span
                             key={fam.id || fam.name}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-orange-300 text-orange-900 text-[12px] font-semibold shadow-2xs"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-primary-300 text-primary-900 text-[12px] font-semibold shadow-2xs"
                           >
-                            <Check className="w-3.5 h-3.5 text-orange-600 stroke-[3]" />
+                            <Check className="w-3.5 h-3.5 text-primary-600 stroke-[3]" />
                             <span>{fam.name}</span>
                             {fam.status && fam.status !== 'active' && (
                               <span className="text-[10px] text-amber-600 font-normal italic ml-0.5">(inactive)</span>
@@ -1381,7 +1395,7 @@ export function HubSpotImportPage() {
               <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-4">
                 <div className="border-b border-slate-100 pb-3">
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <Users className="w-4 h-4 text-orange-600" />
+                    <Users className="w-4 h-4 text-primary-600" />
                     Contacts
                   </h3>
                   <p className="text-[12px] text-slate-500 mt-0.5">
@@ -1417,7 +1431,7 @@ export function HubSpotImportPage() {
                           </td>
                           <td className="py-3 px-4 text-center">
                             {c.is_primary ? (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-orange-100 border border-orange-300 text-orange-800 text-[11px] font-bold">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary-100 border border-primary-300 text-primary-800 text-[11px] font-bold">
                                 Primary
                               </span>
                             ) : (
@@ -1437,7 +1451,7 @@ export function HubSpotImportPage() {
                   <button
                     type="button"
                     onClick={() => setIsPostImportView(false)}
-                    className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold rounded-lg transition-colors cursor-pointer shadow-2xs"
+                    className="px-4 py-2 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full transition-colors cursor-pointer shadow-2xs hover:border-primary-400 hover:text-primary-400"
                   >
                     Edit Parameters
                   </button>
@@ -1445,7 +1459,7 @@ export function HubSpotImportPage() {
                     type="button"
                     onClick={handleResync}
                     disabled={isResyncing}
-                    className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                    className="px-4 py-2 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs hover:border-primary-400 hover:text-primary-400"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isResyncing ? 'animate-spin' : ''}`} />
                     Re-sync from HubSpot
@@ -1455,7 +1469,7 @@ export function HubSpotImportPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/calculator?proposalId=${importedDealData.proposal_id || effectiveProposalId}`)}
-                  className="px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg text-[13px] transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
+                  className="px-6 py-2.5 bg-primary-600 hover:bg-primary-400 text-white font-bold rounded-full text-[13px] transition-all flex items-center gap-2 shadow-2xs cursor-pointer"
                 >
                   <span>Proceed to Configurator</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1513,7 +1527,7 @@ export function HubSpotImportPage() {
               {/* Selected Deal Header Strip */}
               <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <div className="w-11 h-11 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600 shrink-0">
+                  <div className="w-11 h-11 rounded-lg bg-primary-50 border border-primary-200 flex items-center justify-center text-primary-600 shrink-0">
                     <Briefcase className="w-5 h-5" />
                   </div>
                   <div>
@@ -1541,7 +1555,7 @@ export function HubSpotImportPage() {
                       type="button"
                       onClick={handleResync}
                       disabled={isResyncing}
-                      className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                      className="px-3 py-1.5 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isResyncing ? 'animate-spin' : ''}`} />
                       Re-sync
@@ -1549,7 +1563,7 @@ export function HubSpotImportPage() {
                     <button
                       type="button"
                       onClick={handleDiscard}
-                      className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-rose-50 hover:border-rose-300 text-rose-600 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                      className="px-3 py-1.5 bg-white border border-primary-600 hover:bg-rose-50 hover:border-rose-300 text-rose-600 text-[12px] font-semibold rounded-full flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       Discard
@@ -1585,7 +1599,7 @@ export function HubSpotImportPage() {
                       value={dealForm.deal_name}
                       onChange={(e) => setDealForm({ ...dealForm, deal_name: e.target.value })}
                       disabled={!canImport}
-                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-primary-500 shadow-2xs"
                     />
                   </div>
 
@@ -1602,7 +1616,7 @@ export function HubSpotImportPage() {
                       value={dealForm.company_name}
                       onChange={(e) => setDealForm({ ...dealForm, company_name: e.target.value })}
                       disabled={!canImport}
-                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-primary-500 shadow-2xs"
                     />
                   </div>
 
@@ -1618,13 +1632,14 @@ export function HubSpotImportPage() {
                       value={dealForm.country}
                       onChange={(e) => setDealForm({ ...dealForm, country: e.target.value })}
                       disabled={!canImport}
-                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-primary-500 shadow-2xs"
                     >
                       <option value="">Select country…</option>
                       {withCurrent(availableCountries, dealForm.country).map((c) => (
                         <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
+                    <FieldHint>{countryHint}</FieldHint>
                   </div>
 
                   {/* 4. DEAL CURRENCY */}
@@ -1639,7 +1654,7 @@ export function HubSpotImportPage() {
                       value={dealForm.currency}
                       onChange={(e) => setDealForm({ ...dealForm, currency: e.target.value })}
                       disabled={!canImport}
-                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 font-mono shadow-2xs"
+                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-primary-500 font-mono shadow-2xs"
                     >
                       <option value="">Select currency…</option>
                       {(dealForm.currency && !availableCurrencies.some((cur) => cur.code === dealForm.currency)
@@ -1665,13 +1680,14 @@ export function HubSpotImportPage() {
                       value={dealForm.region}
                       onChange={(e) => setDealForm({ ...dealForm, region: e.target.value })}
                       disabled={!canImport}
-                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-primary-500 shadow-2xs"
                     >
                       <option value="">Select region…</option>
                       {withCurrent(availableRegions, dealForm.region).map((r) => (
                         <option key={r} value={r}>{r}</option>
                       ))}
                     </select>
+                    <FieldHint>{regionHint}</FieldHint>
                   </div>
 
                   {/* 6. SUB REGION (ADR) */}
@@ -1686,13 +1702,14 @@ export function HubSpotImportPage() {
                       value={dealForm.sub_region}
                       onChange={(e) => setDealForm({ ...dealForm, sub_region: e.target.value })}
                       disabled={!canImport}
-                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs"
+                      className="w-full px-3 py-2 bg-white disabled:bg-slate-50 disabled:text-slate-600 border border-slate-300 rounded-lg text-[13px] text-slate-900 focus:outline-none focus:border-primary-500 shadow-2xs"
                     >
                       <option value="">Select sub region…</option>
                       {withCurrent(availableSubRegions, dealForm.sub_region).map((sr) => (
                         <option key={sr} value={sr}>{sr}</option>
                       ))}
                     </select>
+                    <FieldHint>{dealForm.sub_region ? null : EMPTY_IN_HUBSPOT}</FieldHint>
                   </div>
                 </div>
 
@@ -1710,7 +1727,7 @@ export function HubSpotImportPage() {
 
                   {familiesLoading ? (
                     <div className="flex items-center gap-2 py-3 text-[12px] text-slate-500">
-                      <RefreshCw className="w-4 h-4 animate-spin text-orange-500" />
+                      <RefreshCw className="w-4 h-4 animate-spin text-primary-500" />
                       <span>Loading product families from catalogue...</span>
                     </div>
                   ) : familiesError ? (
@@ -1742,13 +1759,13 @@ export function HubSpotImportPage() {
                               !canImport ? 'cursor-default opacity-85' : 'cursor-pointer'
                             } ${
                               isSelected
-                                ? 'bg-orange-50 border-orange-500 text-orange-900 shadow-2xs'
+                                ? 'bg-primary-50 border-primary-500 text-primary-900 shadow-2xs'
                                 : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'
                             }`}
                           >
                             <span
                               className={`w-3.5 h-3.5 rounded flex items-center justify-center text-[10px] ${
-                                isSelected ? 'bg-orange-600 text-white' : 'border border-slate-300'
+                                isSelected ? 'bg-primary-600 text-white' : 'border border-slate-300'
                               }`}
                             >
                               {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
@@ -1770,7 +1787,7 @@ export function HubSpotImportPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-slate-100 gap-2">
                   <div>
                     <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <Users className="w-4 h-4 text-orange-600" />
+                      <Users className="w-4 h-4 text-primary-600" />
                       Contact persons
                     </h3>
                     <p className="text-[12px] text-slate-500 mt-0.5">
@@ -1782,9 +1799,9 @@ export function HubSpotImportPage() {
                     <button
                       type="button"
                       onClick={handleAddContact}
-                      className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer self-start sm:self-auto"
+                      className="px-3 py-1.5 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer self-start sm:self-auto hover:border-primary-400 hover:text-primary-400"
                     >
-                      <Plus className="w-3.5 h-3.5 text-orange-600" />
+                      <Plus className="w-3.5 h-3.5 text-primary-600" />
                       Add Contact
                     </button>
                   )}
@@ -1813,7 +1830,7 @@ export function HubSpotImportPage() {
                               checked={c.is_included}
                               disabled={!canImport}
                               onChange={() => toggleContactIncluded(idx)}
-                              className="rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer disabled:cursor-not-allowed"
+                              className="rounded border-slate-300 text-primary-600 focus:ring-primary-500 cursor-pointer disabled:cursor-not-allowed"
                               title="Include in proposal"
                             />
                           </td>
@@ -1824,7 +1841,7 @@ export function HubSpotImportPage() {
                               checked={c.is_primary}
                               disabled={!canImport}
                               onChange={() => setPrimaryContact(idx)}
-                              className="border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer disabled:cursor-not-allowed"
+                              className="border-slate-300 text-primary-600 focus:ring-primary-500 cursor-pointer disabled:cursor-not-allowed"
                               title="Set as primary proposal contact"
                             />
                           </td>
@@ -1835,7 +1852,7 @@ export function HubSpotImportPage() {
                                 value={c.name}
                                 onChange={(e) => handleContactChange(idx, 'name', e.target.value)}
                                 placeholder="Full Name"
-                                className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[12px] text-slate-900 font-semibold focus:outline-none focus:border-orange-500"
+                                className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[12px] text-slate-900 font-semibold focus:outline-none focus:border-primary-500"
                               />
                             ) : (
                               <div className="font-semibold text-slate-900">{c.name}</div>
@@ -1848,7 +1865,7 @@ export function HubSpotImportPage() {
                                 value={c.email}
                                 onChange={(e) => handleContactChange(idx, 'email', e.target.value)}
                                 placeholder="name@company.com"
-                                className="w-full px-2 py-1 bg-white border border-slate-200 rounded font-mono text-[12px] text-slate-700 focus:outline-none focus:border-orange-500"
+                                className="w-full px-2 py-1 bg-white border border-slate-200 rounded font-mono text-[12px] text-slate-700 focus:outline-none focus:border-primary-500"
                               />
                             ) : (
                               <div className="font-mono text-slate-600">{c.email}</div>
@@ -1861,7 +1878,7 @@ export function HubSpotImportPage() {
                                 value={c.role_title}
                                 onChange={(e) => handleContactChange(idx, 'role_title', e.target.value)}
                                 placeholder="e.g. VP Human Resources"
-                                className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[12px] text-slate-600 focus:outline-none focus:border-orange-500"
+                                className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-[12px] text-slate-600 focus:outline-none focus:border-primary-500"
                               />
                             ) : (
                               <div className="text-slate-600">{c.role_title || '—'}</div>
@@ -1874,7 +1891,7 @@ export function HubSpotImportPage() {
                                 value={c.phone}
                                 onChange={(e) => handleContactChange(idx, 'phone', e.target.value)}
                                 placeholder="+1 234 567 8900"
-                                className="w-full px-2 py-1 bg-white border border-slate-200 rounded font-mono text-[12px] text-slate-600 focus:outline-none focus:border-orange-500"
+                                className="w-full px-2 py-1 bg-white border border-slate-200 rounded font-mono text-[12px] text-slate-600 focus:outline-none focus:border-primary-500"
                               />
                             ) : (
                               <div className="font-mono text-slate-500">{c.phone || '—'}</div>
@@ -1912,40 +1929,40 @@ export function HubSpotImportPage() {
               </div>
 
               {/* SECTION 8.7: WHAT HAPPENS ON CONFIRM */}
-              <div className="bg-orange-50/60 border border-orange-200 rounded-xl p-5 shadow-2xs space-y-3">
+              <div className="bg-primary-50/60 border border-primary-200 rounded-xl p-5 shadow-2xs space-y-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-orange-600" />
-                  <h3 className="text-sm font-bold text-orange-950 uppercase tracking-wider">
+                  <Sparkles className="w-4 h-4 text-primary-600" />
+                  <h3 className="text-sm font-bold text-primary-950 uppercase tracking-wider">
                     What happens on confirm
                   </h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[12px] text-slate-700">
                   <div className="flex items-start gap-2">
-                    <span className="text-orange-600 font-bold">✓</span>
+                    <span className="text-primary-600 font-bold">✓</span>
                     <span>
                       Client name <strong className="text-slate-900">{dealForm.company_name || 'Selected Client'}</strong> will populate in the Configurator
                     </span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <span className="text-orange-600 font-bold">✓</span>
+                    <span className="text-primary-600 font-bold">✓</span>
                     <span>
                       Deal currency <strong className="text-slate-900 font-mono">{dealForm.currency}</strong> will be set as reporting currency
                     </span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <span className="text-orange-600 font-bold">✓</span>
+                    <span className="text-primary-600 font-bold">✓</span>
                     <span>
                       Approval routing: Region <strong className="text-slate-900">{dealForm.region || '—'}</strong> governance rules will apply
                     </span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <span className="text-orange-600 font-bold">✓</span>
+                    <span className="text-primary-600 font-bold">✓</span>
                     <span>
                       Cover page will address {primaryContact ? `${primaryContact.name}${primaryContact.role_title ? ` (${primaryContact.role_title})` : ''}` : 'Primary Contact'}
                     </span>
                   </div>
                   <div className="flex items-start gap-2 md:col-span-2">
-                    <span className="text-orange-600 font-bold">✓</span>
+                    <span className="text-primary-600 font-bold">✓</span>
                     <span>
                       Country configuration: <strong className="text-slate-900">{dealForm.country || '—'}</strong> deployment scope will be initialized in Configurator
                     </span>
@@ -1970,7 +1987,7 @@ export function HubSpotImportPage() {
                     <button
                       type="button"
                       onClick={() => navigate(`/calculator?proposalId=${effectiveProposalId}`)}
-                      className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] rounded flex items-center gap-1 cursor-pointer shrink-0"
+                      className="px-3 py-1 bg-primary-600 hover:bg-primary-400 text-white font-bold text-[11px] rounded-full flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       Go to Configurator →
                     </button>
@@ -1985,7 +2002,7 @@ export function HubSpotImportPage() {
                     <button
                       type="button"
                       onClick={handleDiscard}
-                      className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold rounded-lg text-[13px] transition-colors cursor-pointer"
+                      className="px-4 py-2 bg-white border border-primary-600 text-primary-600 font-semibold rounded-full text-[13px] transition-colors cursor-pointer hover:border-primary-400 hover:text-primary-400"
                     >
                       Discard Changes
                     </button>
@@ -2017,7 +2034,7 @@ export function HubSpotImportPage() {
                         : 'Confirm and populate proposal'
                     }
                     aria-label="Confirm & Populate Proposal / Import Deal into Proposal"
-                    className="px-6 py-2.5 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300 text-white font-semibold rounded-lg text-[13px] transition-all flex items-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
+                    className="px-6 py-2.5 bg-primary-600 hover:bg-primary-400 disabled:bg-slate-300 text-white font-bold rounded-full text-[13px] transition-all flex items-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
                   >
                     {importStatus.loading ? (
                       <>
@@ -2040,7 +2057,7 @@ export function HubSpotImportPage() {
 
       {/* Discard Confirmation Modal */}
       {showDiscardConfirm && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center gap-3 text-amber-600">
               <AlertTriangle className="w-6 h-6" />
@@ -2053,7 +2070,7 @@ export function HubSpotImportPage() {
               <button
                 type="button"
                 onClick={() => setShowDiscardConfirm(false)}
-                className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold rounded-lg cursor-pointer"
+                className="px-4 py-2 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full cursor-pointer hover:border-primary-400 hover:text-primary-400"
               >
                 Keep Editing
               </button>

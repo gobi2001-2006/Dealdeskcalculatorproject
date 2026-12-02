@@ -26,6 +26,8 @@ vi.mock('../api/proposalsApi', () => ({
   getLatestCalculation: vi.fn(),
 }))
 
+vi.mock('../utils/catalogueLookup', () => ({ loadCatalogueMasters: vi.fn().mockResolvedValue({}) }))
+
 vi.mock('../api/catalogueApi', () => ({
   getCatalogueFamilies: vi.fn(),
   createCatalogueFamily: vi.fn(),
@@ -513,6 +515,13 @@ describe('Proposal Content – 5 Sections & Dynamic Completion Calculation', () 
 
       // On Section 5: Button displays "Continue to Summary"
       expect(screen.getByRole('button', { name: /Continue to Summary/i })).toBeInTheDocument()
+
+      // The template adds wording only: no invented fit percentages, requirements or certifications.
+      fireEvent.click(screen.getByRole('button', { name: /Insert Template/i }))
+      const text = screen.getAllByRole('textbox').map((t) => t.value).join(' ')
+      expect(text).toMatch(/addresses the requirements shared by/)
+      expect(document.body.textContent + text).not.toMatch(/96%|148 of 154|SOC 2/)
+      expect(screen.getByTestId('section-completion-badge')).toHaveTextContent('25% complete')
     })
   })
 
@@ -779,6 +788,27 @@ describe('Proposal Content – 5 Sections & Dynamic Completion Calculation', () 
 
       const rateInput = screen.getByRole('spinbutton', { name: /Rate per day/i })
       expect(rateInput.value).toBe('38000')
+    })
+
+    it('Change Request Rates: prefill uses saved rates in the deal currency only, never an invented rate', async () => {
+      proposalsApi.getProposalContent.mockResolvedValueOnce({ proposal_id: 309, currency: 'AED', sections: {} })
+      ratesApi.getServiceRates.mockResolvedValue([
+        { role_name: 'Architect', daily_rate: '1800', currency: { code: 'AED' } },
+        { role_name: 'Consultant', daily_rate: '20000', currency: { code: 'INR' } },
+      ])
+      render(
+        <MemoryRouter>
+          <ProposalProvider initialProposal={{ clientInfo: { proposalId: 309, clientName: 'Gulf Crest Bank', currency: 'AED' } }}>
+            <ProposalContentPage />
+          </ProposalProvider>
+        </MemoryRouter>
+      )
+      fireEvent.click(screen.getByRole('button', { name: /Terms & Conditions/i }))
+      await screen.findByText(/Rate \/ Day \(AED\)/i)
+      fireEvent.click(screen.getByRole('button', { name: /prefill/i }))
+      expect(await screen.findByDisplayValue('1800')).toBeInTheDocument()
+      expect(screen.queryByDisplayValue('20000')).not.toBeInTheDocument()
+      expect(screen.queryByDisplayValue('1500')).not.toBeInTheDocument()
     })
 
     it('Change Request Rates: Automatically uses deal currency (e.g. AED or USD) in heading, inputs and prefill', async () => {

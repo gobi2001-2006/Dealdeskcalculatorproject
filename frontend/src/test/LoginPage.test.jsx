@@ -234,6 +234,18 @@ describe('Route guard and session', () => {
     expect(screen.getByTestId('protected')).toBeInTheDocument()
   })
 
+  it('replaces permissions stored at an earlier sign-in with the current ones', async () => {
+    vi.stubEnv('VITE_DEALDESK_USER_ID', '')
+    saveSession({ ...tokenFor(SALES), user: { ...SALES, permissions: ['admin.users'] } }, true)
+    installFakeApi(apiClient, { 'GET /auth/me': () => ({ ...SALES, permissions: ['proposal.view', 'proposal.edit_content'] }) })
+    renderGuarded('/approvals')
+    expect(screen.queryByTestId('protected')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('protected')).toBeInTheDocument()
+    expect(getSession().user.permissions).toContain('proposal.edit_content')
+    expect(JSON.parse(localStorage.getItem('dealdesk.session')).user.permissions).toContain('proposal.edit_content')
+    expect(getSession().token).toBe(tokenFor(SALES).access_token)
+  })
+
   it('checks authentication on protected routes even when VITE_DEALDESK_USER_ID is set (e.g. entering /catalogue directly)', () => {
     vi.stubEnv('VITE_DEALDESK_USER_ID', '1')
     renderGuarded('/catalogue')
@@ -259,8 +271,10 @@ describe('Route guard and session', () => {
   it('chooses the landing page from permissions, not role names', () => {
     expect(landingPathFor(APPROVER)).toBe('/approvals')
     expect(landingPathFor(SALES)).toBe('/proposals/import')
+    expect(landingPathFor({ permissions: ['proposal.edit_configurator', 'approval.final_l2_legal'] })).toBe('/approvals')
     expect(landingPathFor({ permissions: ['admin.users', 'admin.roles'] })).toBe('/admin')
     expect(landingPathFor({ permissions: ['admin.masters', 'admin.users'] })).toBe('/catalogue')
+    expect(landingPathFor({ permissions: ['proposal.import_hubspot', 'admin.masters', 'admin.roles'] })).toBe('/catalogue')
     expect(landingPathFor({ permissions: ['proposal.view'] })).toBe('/proposals')
     expect(landingPathFor({ permissions: [] })).toBe('/')
   })

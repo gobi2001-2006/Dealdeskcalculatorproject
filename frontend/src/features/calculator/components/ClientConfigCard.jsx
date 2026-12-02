@@ -48,7 +48,7 @@ export function ClientConfigCard({
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600 shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-primary-50 border border-primary-200 flex items-center justify-center text-primary-600 shrink-0">
             <Building className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
@@ -93,7 +93,7 @@ export function ClientConfigCard({
                 value={clientInfo.customerId || ''}
                 onChange={(e) => handleCustomerSelect(e.target.value)}
                 disabled={readOnly}
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-slate-50 text-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium transition-colors"
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 bg-slate-50 text-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-medium transition-colors"
               >
                 <option value="">-- Choose Existing or Enter Name --</option>
                 {customers.map((c) => (
@@ -128,7 +128,7 @@ export function ClientConfigCard({
                 className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:ring-2 ${
                   errors.clientName
                     ? 'border-rose-400 focus:ring-rose-200'
-                    : 'border-slate-300 focus:border-orange-500 focus:ring-orange-100'
+                    : 'border-slate-300 focus:border-primary-500 focus:ring-primary-100'
                 }`}
                 aria-invalid={Boolean(errors.clientName)}
                 aria-describedby={errors.clientName ? 'client-name-error' : undefined}
@@ -161,7 +161,7 @@ export function ClientConfigCard({
                 onChange={(e) => onChangeClientInfo('dealCode', e.target.value)}
                 disabled={readOnly}
                 placeholder="Enter deal code"
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
               />
             </div>
 
@@ -180,7 +180,7 @@ export function ClientConfigCard({
                 value={selectedCurrencyObj?.id || ''}
                 onChange={(e) => handleCurrencySelect(e.target.value)}
                 disabled={readOnly}
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium"
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-medium"
               >
                 <option value="">
                   {currencyList.length === 0 ? '-- No currencies loaded --' : '-- Select currency --'}
@@ -215,7 +215,7 @@ export function ClientConfigCard({
                 className={`w-full h-10 px-3.5 text-[14px] rounded-lg border transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:ring-2 ${
                   errors.clientName
                     ? 'border-rose-400 focus:ring-rose-200'
-                    : 'border-slate-300 focus:border-orange-500 focus:ring-orange-100'
+                    : 'border-slate-300 focus:border-primary-500 focus:ring-primary-100'
                 }`}
                 aria-invalid={Boolean(errors.clientName)}
                 aria-describedby={errors.clientName ? 'client-name-error' : undefined}
@@ -248,7 +248,7 @@ export function ClientConfigCard({
                 onChange={(e) => onChangeClientInfo('dealCode', e.target.value)}
                 disabled={readOnly}
                 placeholder="Enter deal code"
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 font-mono focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
               />
             </div>
 
@@ -267,7 +267,7 @@ export function ClientConfigCard({
                 value={selectedCurrencyObj?.id || ''}
                 onChange={(e) => handleCurrencySelect(e.target.value)}
                 disabled={readOnly}
-                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 font-medium"
+                className="w-full h-10 px-3.5 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-900 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-medium"
               >
                 <option value="">
                   {currencyList.length === 0 ? '-- No currencies loaded --' : '-- Select currency --'}
@@ -284,11 +284,11 @@ export function ClientConfigCard({
 
         {/* Clear indicator showing selected consolidation currency */}
         <div
-          className="p-3.5 rounded-lg bg-orange-50/60 border border-orange-200/70 flex items-start gap-3"
+          className="p-3.5 rounded-lg bg-primary-50/60 border border-primary-200/70 flex items-start gap-3"
           role="status"
           aria-live="polite"
         >
-          <Globe2 className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" aria-hidden="true" />
+          <Globe2 className="w-4 h-4 text-primary-600 shrink-0 mt-0.5" aria-hidden="true" />
           <div className="text-[11px] text-slate-700 space-y-1">
             {selectedCurrencyObj ? (
               <>
@@ -296,7 +296,7 @@ export function ClientConfigCard({
                   <span className="font-semibold text-slate-900">
                     Consolidation Currency:
                   </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-600 text-white font-mono shadow-2xs">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-600 text-white font-mono shadow-2xs">
                     {selectedCurrencyObj.code}{selectedCurrencyObj.symbol ? ` (${selectedCurrencyObj.symbol})` : ''}
                   </span>
                   <span className="text-[10px] text-slate-500">
@@ -426,7 +426,7 @@ export function ClientConfigCard({
                   <span key={c.id || idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
                     <strong>{c.name}</strong>
                     {c.email && <span className="text-slate-400">({c.email})</span>}
-                    {c.is_primary && <span className="text-orange-600 font-bold ml-0.5 text-[9px] uppercase">Primary</span>}
+                    {c.is_primary && <span className="text-primary-600 font-bold ml-0.5 text-[9px] uppercase">Primary</span>}
                   </span>
                 ))}
               </div>
@@ -449,7 +449,7 @@ export function ClientConfigCard({
             value={clientInfo.notes || ''}
             onChange={(e) => onChangeClientInfo('notes', e.target.value)}
             placeholder="Add internal deal desk notes, scope restrictions, or contract requirements..."
-            className="w-full px-3.5 py-2 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 resize-none leading-relaxed"
+            className="w-full px-3.5 py-2 text-[14px] rounded-lg border border-slate-300 transition-colors bg-white text-slate-900 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 resize-none leading-relaxed"
           />
         </div>
       </div>

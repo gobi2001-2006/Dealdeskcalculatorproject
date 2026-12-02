@@ -106,23 +106,23 @@ export function AddCountryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-country-title"
     >
       <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="bg-[#0B1528] text-white px-6 py-4 flex items-center justify-between border-b border-slate-800">
+        <div className="bg-white text-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-200">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-orange-400">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-primary-600">
               <Globe className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 id="add-country-title" className="text-[16px] font-bold text-white tracking-wide">
+              <h2 id="add-country-title" className="text-[16px] font-bold text-slate-900 tracking-wide">
                 Add Regional Country Deployment
               </h2>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[11px] text-slate-500">
                 Configure regional pricing tier, deployment infrastructure, and contract term.
               </p>
             </div>
@@ -130,7 +130,7 @@ export function AddCountryModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="p-1 rounded-lg text-slate-500 hover:text-primary-600 hover:bg-slate-100 cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -150,7 +150,7 @@ export function AddCountryModal({
               id="modal-country-select"
               value={selectedCountryId}
               onChange={(e) => setSelectedCountryId(e.target.value)}
-              className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500 font-medium"
+              className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-primary-500 font-medium"
             >
               <option value="">{availableCountries.length ? '-- Select country --' : '-- No countries available --'}</option>
               {availableCountries.map((c) => {
@@ -176,7 +176,7 @@ export function AddCountryModal({
                 id="modal-tier-select"
                 value={selectedTierId}
                 onChange={(e) => setSelectedTierId(e.target.value)}
-                className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500"
+                className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-primary-500"
               >
                 <option value="">-- Select tier --</option>
                 {tierList.map((t) => (
@@ -198,7 +198,7 @@ export function AddCountryModal({
                 id="modal-deployment-select"
                 value={selectedDeploymentId}
                 onChange={(e) => handleDeploymentChange(e.target.value)}
-                className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500"
+                className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-primary-500"
               >
                 <option value="">-- Select deployment --</option>
                 {deploymentList.map((d) => (
@@ -222,7 +222,7 @@ export function AddCountryModal({
                 id="modal-pricing-model-select"
                 value={selectedPricingModelId}
                 onChange={(e) => setSelectedPricingModelId(e.target.value)}
-                className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500"
+                className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-primary-500"
               >
                 <option value="">{selectedDeploymentId ? '-- Select pricing model --' : '-- Choose deployment first --'}</option>
                 {filteredPricingModels.map((p) => (
@@ -252,7 +252,7 @@ export function AddCountryModal({
                 }}
                 className={`w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border ${
                   termError ? 'border-rose-400' : 'border-slate-300'
-                } bg-white text-slate-900 focus:outline-none focus:border-orange-500 font-mono`}
+                } bg-white text-slate-900 focus:outline-none focus:border-primary-500 font-mono`}
               />
               {termError && (
                 <p className="mt-1 text-[11px] text-rose-600 font-medium">{termError}</p>
@@ -273,7 +273,7 @@ export function AddCountryModal({
                 setHeadcount(e.target.value)
                 setFormError('')
               }}
-              className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500 font-mono"
+              className="w-full px-3.5 py-2 min-h-[40px] text-[14px] rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-primary-500 font-mono"
             />
           </div>
 
@@ -291,7 +291,7 @@ export function AddCountryModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors cursor-pointer"
+              className="px-4 py-2 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors cursor-pointer"
             >
               Add Country
             </button>

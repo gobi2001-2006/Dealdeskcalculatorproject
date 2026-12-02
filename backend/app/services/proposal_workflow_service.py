@@ -149,6 +149,7 @@ def upsert_proposal_content_sections(
     proposal_id: int,
     sections: Dict[str, Any],
     db: Session,
+    actor_user_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Upsert narrative sections (structured or plain text) for the active proposal version."""
     proposal = get_proposal(db=db, proposal_id=proposal_id)
@@ -192,7 +193,7 @@ def upsert_proposal_content_sections(
     # Record genuine AuditLog for content update
     db.add(
         AuditLog(
-            actor_user_id=None,
+            actor_user_id=actor_user_id,
             action="PROPOSAL_CONTENT_UPDATED",
             entity_type="proposals",
             entity_id=str(proposal.id),
@@ -362,15 +363,14 @@ def evaluate_proposal_readiness(proposal_id: int, db: Session) -> Dict[str, Any]
         or (f"DEAL-{proposal.deal.id}" if proposal.deal else "—")
     )
 
+    from app.services.notification_service import proposal_region
+
     primary_country = "—"
-    region = "Global"
+    region = proposal_region(proposal)  # the region the approval route uses
     if proposal.countries:
         primary_c = next((c for c in proposal.countries if c.is_primary_deployment), proposal.countries[0])
         if primary_c and primary_c.country:
             primary_country = primary_c.country.name
-            region = primary_c.country.region or "Global"
-    elif proposal.deal and getattr(proposal.deal, "region", None):
-        region = proposal.deal.region
 
     currency_code = proposal.currency.code if proposal.currency else None
     currency_symbol = proposal.currency.symbol if proposal.currency else None
@@ -759,6 +759,13 @@ def submit_proposal_for_approval(
     db: Session,
 ) -> Dict[str, Any]:
     """Execute proposal submission workflow."""
+    # 0. Only a draft can enter the route: resubmitting an open or approved one would wipe its decisions.
+    current = db.get(Proposal, proposal_id)
+    if current is not None and current.status != "draft":
+        raise ProposalWorkflowError(
+            f"Proposal {current.code} is '{current.status}' and cannot be submitted; must be draft."
+        )
+
     # 1. Evaluate readiness
     readiness = evaluate_proposal_readiness(proposal_id=proposal_id, db=db)
     if not readiness["is_ready"]:
@@ -814,7 +821,7 @@ def submit_proposal_for_approval(
                     assigned_role_id=stage["role_id"],
                     stage_code=stage_code,
                     status="pending",
-                    decision_notes=f"Triggered by rule: {stage['reason']}",
+                    decision_notes=f"{_TRIGGER_PREFIX}{stage['reason']}",
                 ))
             continue
         if stage["is_required"] and stage["role_id"] not in existing_role_ids:
@@ -822,14 +829,14 @@ def submit_proposal_for_approval(
                 proposal_version_id=version.id,
                 assigned_role_id=stage["role_id"],
                 status="pending",
-                decision_notes=f"Triggered by rule: {stage['reason']}",
+                decision_notes=f"{_TRIGGER_PREFIX}{stage['reason']}",
             )
             db.add(approval_rec)
 
     # 5. Record immutable AuditLog
     audit = AuditLog(
         actor_user_id=acting_user_id,
-        action="PROPOSAL_SUBMITTED_FOR_APPROVAL",
+        action=SUBMITTED_ACTION,
         entity_type="proposals",
         entity_id=str(proposal.id),
         before={"proposal_status": "draft", "version_status": "draft"},
@@ -965,14 +972,17 @@ def recall_proposal_submission(
     reason: Optional[str],
     db: Session,
 ) -> Dict[str, Any]:
-    """Recall a submitted proposal back to draft status."""
+    """Move a submitted (recall) or returned (reopen for changes) proposal back to draft."""
     proposal = get_proposal(db=db, proposal_id=proposal_id)
     if not proposal:
         raise ProposalWorkflowError(f"Proposal {proposal_id} not found.")
 
     version = get_latest_version(proposal)
-    if proposal.status != "submitted" and version.status != "under_review":
-        raise ProposalWorkflowError(f"Cannot recall proposal in status '{proposal.status}'. Must be 'submitted'.")
+    if proposal.status not in ("submitted", "rejected") and version.status != "under_review":
+        raise ProposalWorkflowError(
+            f"Cannot recall proposal in status '{proposal.status}'. Must be 'submitted' or 'rejected'."
+        )
+    before = {"proposal_status": proposal.status, "version_status": version.status}
 
     proposal.status = "draft"
     version.status = "draft"
@@ -991,7 +1001,7 @@ def recall_proposal_submission(
             action="PROPOSAL_RECALLED",
             entity_type="proposals",
             entity_id=str(proposal.id),
-            before={"proposal_status": "submitted", "version_status": "under_review"},
+            before=before,
             after={"proposal_status": "draft", "version_status": "draft", "reason": reason},
         )
     )
@@ -1281,9 +1291,57 @@ def open_stage_by_version(db: Session, version_ids: List[int], stages: list) -> 
     return result
 
 
+SUBMITTED_ACTION = "PROPOSAL_SUBMITTED_FOR_APPROVAL"
+_TRIGGER_PREFIX = "Triggered by rule: "
+
+
+def latest_submissions(db: Session, proposal_ids: List[int]) -> Dict[int, tuple]:
+    """Latest submission of each proposal: proposal id -> (submitted at, submitter's user id). One query."""
+    if not proposal_ids:
+        return {}
+    rows = db.execute(
+        select(AuditLog.entity_id, AuditLog.occurred_at, AuditLog.actor_user_id)
+        .where(
+            AuditLog.entity_type == "proposals",
+            AuditLog.action == SUBMITTED_ACTION,
+            AuditLog.entity_id.in_([str(i) for i in proposal_ids]),
+        )
+        .order_by(AuditLog.occurred_at, AuditLog.id)
+    ).all()
+    return {int(entity_id): (at, actor) for entity_id, at, actor in rows}  # ordered, so the last one wins
+
+
+def submitter_id(proposal: Proposal, submissions: Dict[int, tuple]) -> Optional[int]:
+    """Who submitted the proposal. The creator (e.g. the HubSpot deal owner) is often someone else and
+    only counts when no submitter is recorded."""
+    return submissions.get(proposal.id, (None, None))[1] or proposal.created_by_user_id
+
+
+def recall_problem(proposal: Proposal, user_id: Optional[int], submissions: Dict[int, tuple]) -> Optional[str]:
+    """Why this user may NOT take the proposal back to draft (None = allowed)."""
+    owners = {submitter_id(proposal, submissions), proposal.created_by_user_id} - {None}
+    if owners and user_id not in owners:
+        return "Only the proposal submitter can recall this proposal."
+    return None
+
+
+def assert_can_recall(proposal_id: int, user_id: int, db: Session) -> None:
+    """Recalling needs the submit permission and being the submitter (or the creator)."""
+    from app.services.permission_service import PermissionDenied
+
+    assert_can_submit(proposal_id, user_id, db)
+    proposal = db.get(Proposal, proposal_id)
+    if proposal is None:
+        return  # the recall call reports "not found"
+    problem = recall_problem(proposal, user_id, latest_submissions(db, [proposal_id]))
+    if problem:
+        raise PermissionDenied(problem)
+
+
 def decide_problem(*, approval: Approval, stage, region: Optional[str], user: Optional[User],
                    permissions: set, role_codes: List[str], legacy_role: Optional[Role] = None,
-                   created_by_user_id: Optional[int] = None) -> Optional[str]:
+                   submitted_by_user_id: Optional[int] = None,
+                   headed_regions: frozenset = frozenset()) -> Optional[str]:
     """Why this user may NOT decide this approval (None = allowed). Pure: callers load the data once.
     Used by `assert_can_decide` (decision endpoint) and by the Approval Inbox."""
     from app.services.permission_service import STAGE_PERMISSION
@@ -1291,7 +1349,7 @@ def decide_problem(*, approval: Approval, stage, region: Optional[str], user: Op
     if approval.stage_code:
         if user is None or not user.is_active:
             return "The acting user is unknown or inactive."
-        if created_by_user_id is not None and user.id == created_by_user_id:
+        if submitted_by_user_id is not None and user.id == submitted_by_user_id:
             return "Approvers cannot approve their own submitted proposals."
         permission = STAGE_PERMISSION.get(approval.stage_code, "approval.final_l1")
         if permission not in permissions:
@@ -1299,6 +1357,8 @@ def decide_problem(*, approval: Approval, stage, region: Optional[str], user: Op
         if stage is not None and stage.routing == "regional":
             user_region = (user.region or "").strip().lower()
             prop_region = (region or "").strip().lower()
+            if prop_region and prop_region in headed_regions:
+                return None  # named as this region's Business Head on Admin -> Approval Workflow
             if not user_region:
                 return f"This approval belongs to region {region}; you have no region assigned."
             if user_region != "global" and prop_region and user_region != prop_region:
@@ -1307,6 +1367,17 @@ def decide_problem(*, approval: Approval, stage, region: Optional[str], user: Op
     if legacy_role is not None and legacy_role.code not in role_codes:
         return f"Only a user with the {legacy_role.name} role can decide this approval."
     return None
+
+
+def headed_regions(db: Session, user_id: int) -> frozenset:
+    """Active regions (lower case) whose Business Head is this user; one person may head several."""
+    from app.models.admin import Region
+
+    return frozenset(
+        name.strip().lower() for name in db.execute(
+            select(Region.name).where(Region.business_head_user_id == user_id, Region.status == "active")
+        ).scalars()
+    )
 
 
 def _stage_assignee(stage, region: str, db: Session) -> Optional[User]:
@@ -1341,7 +1412,8 @@ def _configured_approval_route(proposal: Proposal, version: ProposalVersion, sta
     ).scalars().all()
     by_stage: Dict[str, Approval] = {}
     for a in approvals:
-        if a.stage_code and a.status != "cancelled":
+        # A draft shows the route its next submission will follow, not the decisions of the last one.
+        if a.stage_code and a.status != "cancelled" and version.status != "draft":
             by_stage[a.stage_code] = a
 
     resolve_assignee = _assignee_resolver(db)
@@ -1369,6 +1441,14 @@ def _configured_approval_route(proposal: Proposal, version: ProposalVersion, sta
             reason = stage.condition_text or stage.label
 
         existing = by_stage.get(code)
+        # A submitted proposal keeps the stages it was submitted with, even if the ceilings change later.
+        if by_stage and required != (existing is not None):
+            required = existing is not None
+            note = (existing.decision_notes or "") if existing is not None else ""
+            if note.startswith(_TRIGGER_PREFIX):
+                reason = f"{note[len(_TRIGGER_PREFIX):]} (when submitted)"
+            else:
+                reason = "Required when submitted" if required else "Not required when submitted"
         assignee = resolve_assignee(stage, region)
         if existing is not None:
             stage_status = existing.status
@@ -1464,7 +1544,7 @@ def assert_can_decide(proposal_id: int, approval_id: int, user_id: int, db: Sess
     user = db.get(User, user_id)
     proposal = db.get(Proposal, proposal_id)
     stage = region = legacy_role = None
-    created_by_user_id = proposal.created_by_user_id if proposal else None
+    submitted_by_user_id = submitter_id(proposal, latest_submissions(db, [proposal_id])) if proposal else None
     if approval.stage_code:
         stage = db.execute(
             select(ApprovalWorkflowStage).where(ApprovalWorkflowStage.stage_code == approval.stage_code)
@@ -1478,7 +1558,8 @@ def assert_can_decide(proposal_id: int, approval_id: int, user_id: int, db: Sess
         permissions=user_permissions(db, user_id) if user is not None else set(),
         role_codes=user_role_codes(db, user_id) if legacy_role is not None else [],
         legacy_role=legacy_role,
-        created_by_user_id=created_by_user_id,
+        submitted_by_user_id=submitted_by_user_id,
+        headed_regions=headed_regions(db, user_id),
     )
     if problem:
         raise PermissionDenied(problem)

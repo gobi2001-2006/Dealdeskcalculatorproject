@@ -11,13 +11,13 @@ const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
 // Icons for the demo role buttons (display only; role codes and labels come from /api/auth/config).
 const ROLE_ICONS = {
-  sales_lead: { Icon: Briefcase, color: '#b5651d' },
-  presales: { Icon: Puzzle, color: '#0d6e63' },
-  business_head: { Icon: Landmark, color: '#6d3fae' },
-  legal: { Icon: Scale, color: '#0369a1' },
-  cfo: { Icon: BarChart3, color: '#15803d' },
-  ccxo: { Icon: Star, color: '#c2410c' },
-  admin: { Icon: Wrench, color: '#5d6470' },
+  sales_lead: { Icon: Briefcase, color: '#F5753E' },
+  presales: { Icon: Puzzle, color: '#509625' },
+  business_head: { Icon: Landmark, color: '#A220F6' },
+  legal: { Icon: Scale, color: '#2C6691' },
+  cfo: { Icon: BarChart3, color: '#509625' },
+  ccxo: { Icon: Star, color: '#E86161' },
+  admin: { Icon: Wrench, color: '#74748D' },
 }
 
 /** Only same-app paths may be returned to after sign-in (no external, root, or protocol-relative URLs). */
@@ -140,7 +140,7 @@ export function LoginPage() {
             <path d="M601 701 A250 250 0 0 1 247 701" stroke={BRAND_RING.bottom} />
             <path d="M247 701 A250 250 0 0 1 247 347" stroke={BRAND_RING.left} />
           </g>
-          <g stroke="#1e293b" strokeWidth="1" fill="none">
+          <g stroke="#64A0CC" strokeWidth="1" fill="none">
             <path d="M0 200 H600" />
             <path d="M0 260 H600" />
             <path d="M0 320 H600" />
@@ -301,7 +301,7 @@ export function LoginPage() {
               <div className="login-divider">Prototype — sign in as a demo role</div>
               <div className="login-roles">
                 {demoRoles.map((role) => {
-                  const { Icon, color } = ROLE_ICONS[role.code] || { Icon: Briefcase, color: '#6b6354' }
+                  const { Icon, color } = ROLE_ICONS[role.code] || { Icon: Briefcase, color: '#74748D' }
                   return (
                     <button
                       key={role.code}

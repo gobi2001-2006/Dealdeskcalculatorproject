@@ -183,7 +183,7 @@ describe('Deal Desk Application Shell Smoke Tests', () => {
     const topNav = screen.getByRole('navigation', { name: /Catalogue Top Navigation/i })
     const activePricingLink = within(topNav).getByRole('link', { name: /Pricing & Discounts/i })
     expect(activePricingLink).toBeInTheDocument()
-    expect(activePricingLink.className).toContain('border-orange-500')
+    expect(activePricingLink.className).toContain('border-secondary')
   })
 
   it('renders saved proposals route', () => {

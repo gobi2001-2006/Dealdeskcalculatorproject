@@ -10,6 +10,8 @@ import * as hubspotApi from '../api/hubspotApi'
 import * as proposalsApi from '../api/proposalsApi'
 import * as catalogueApi from '../api/catalogueApi'
 
+vi.mock('../utils/catalogueLookup', () => ({ loadCatalogueMasters: vi.fn().mockResolvedValue({}) }))
+
 vi.mock('../api/catalogueApi', () => ({
   getCatalogueFamilies: vi.fn(),
 }))

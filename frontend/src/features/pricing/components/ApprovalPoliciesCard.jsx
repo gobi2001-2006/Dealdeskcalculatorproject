@@ -12,7 +12,7 @@ const THRESHOLD_ROWS = [
 /**
  * Approval thresholds as configured in the approval_thresholds table.
  * `thresholds`: rows from GET /api/masters/approval-thresholds (null while loading).
- * Nothing enforces them yet, so the card says so; no value is invented when none is configured.
+ * The backend applies them on submission; no value is invented when none is configured.
  */
 export function ApprovalPoliciesCard({ thresholds = null, loadError = '' }) {
   return (
@@ -23,16 +23,13 @@ export function ApprovalPoliciesCard({ thresholds = null, loadError = '' }) {
     >
       <div className="flex items-center justify-between pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-orange-600" aria-hidden="true" />
+          <ShieldCheck className="w-4 h-4 text-primary-600" aria-hidden="true" />
           <h2 className="text-[16px] font-bold text-slate-900 tracking-tight">Approval Governance Policies</h2>
         </div>
-        <span className="px-2.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-          Not enforced yet
-        </span>
       </div>
 
       <p className="text-[11px] text-slate-500 leading-relaxed">
-        Delegation of authority (DoA) thresholds from the approval_thresholds master table.
+        Set by the Admin under Approval Workflow.
       </p>
 
       {loadError && <p className="text-[11px] text-rose-600">Could not load approval thresholds: {loadError}</p>}
@@ -63,20 +60,12 @@ export function ApprovalPoliciesCard({ thresholds = null, loadError = '' }) {
             </div>
           )
         })}
-
-        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-          <span className="font-semibold text-slate-800 text-[13px]">Approval Routing Workflow:</span>
-          <span className="text-[11px] font-mono text-slate-500 italic bg-white px-2 py-0.5 rounded border border-slate-200">
-            Pending backend configuration
-          </span>
-        </div>
       </div>
 
       <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-start gap-2 text-[10px] text-slate-500 leading-relaxed">
         <Info className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
         <span>
-          Approval decisions and routing steps are governed by the backend governance service.
-          The frontend does not enforce policy rules or auto-decide approval status.
+          A discount above a ceiling adds an approval step. The full route is shown on Review &amp; Submit.
         </span>
       </div>
     </section>

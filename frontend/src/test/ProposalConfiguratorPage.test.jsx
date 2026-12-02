@@ -102,6 +102,30 @@ describe('Page 4 — Proposal Configurator', () => {
     expect(screen.getByLabelText(/Contract Duration \(Years\)/i)).toHaveValue(2)
   })
 
+  it('loads the saved proposal after a HubSpot import, which only fills in part of it', async () => {
+    installFakeApi(apiClient, masterRoutes({
+      'GET /proposals/:id': () => fx.savedProposal(),
+      'GET /proposals/:id/calculations/latest': () => fx.calculationResult(),
+    }))
+    renderPage('/calculator?proposalId=900', {
+      clientInfo: { proposalId: 900, clientName: 'Imported Co', needsLoad: true },
+      countryConfigs: [{ id: 'cfg-country-900', countryName: 'India', currency: 'INR', families: [], serviceLines: [] }],
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: /Reporting Currency/i })).toHaveValue(String(fx.savedProposal().currency_id)))
+    expect(screen.getByLabelText(/Contract Duration \(Years\)/i)).toHaveValue(2)
+  })
+
+  it('is read-only once the proposal is submitted', async () => {
+    installFakeApi(apiClient, masterRoutes({
+      'GET /proposals/:id': () => fx.savedProposal({ status: 'submitted' }),
+      'GET /proposals/:id/calculations/latest': () => fx.calculationResult(),
+    }))
+    renderPage('/calculator?proposalId=900')
+    expect(await screen.findByText(/Only a draft can be changed/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Update Proposal/i })).not.toBeInTheDocument()
+  })
+
   it('labels quantities with the rate card unit of measure and billing period, not employees', async () => {
     installFakeApi(apiClient, masterRoutes({
       'GET /proposals/:id': () => fx.savedProposal(),

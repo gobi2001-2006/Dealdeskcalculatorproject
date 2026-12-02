@@ -2437,7 +2437,7 @@ export function RateCardPage() {
   }
 
   return (
-    <div className="h-screen h-[100dvh] max-h-screen flex flex-col bg-slate-100 text-slate-800 overflow-hidden">
+    <div className="h-screen h-[100dvh] max-h-screen flex flex-col bg-white text-slate-800 overflow-hidden">
       {/* 1. Dark Navy Top Navigation */}
       <div className="shrink-0">
         <CatalogueTopNav activeSection="rate-cards" />
@@ -2515,7 +2515,7 @@ export function RateCardPage() {
                   aria-label="Rate Card Version"
                   value={activeVersion?.id || ''}
                   onChange={(e) => handleSelectVersion(Number(e.target.value))}
-                  className="text-[12px] font-semibold py-1 px-2.5 bg-white border border-slate-300 rounded shadow-2xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-orange-500 text-slate-800"
+                  className="text-[12px] font-semibold py-1 px-2.5 bg-white border border-slate-300 rounded shadow-2xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary-500 text-slate-800"
                 >
                   {versionsList.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -2551,7 +2551,7 @@ export function RateCardPage() {
             type="button"
             onClick={() => setMobileView('products')}
             className={`px-3 py-1.5 rounded-md transition-colors ${
-              mobileView === 'products' ? 'bg-white text-orange-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
+              mobileView === 'products' ? 'bg-white text-primary-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Families
@@ -2560,7 +2560,7 @@ export function RateCardPage() {
             type="button"
             onClick={() => setMobileView('center')}
             className={`px-3 py-1.5 rounded-md transition-colors ${
-              mobileView === 'center' ? 'bg-white text-orange-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
+              mobileView === 'center' ? 'bg-white text-primary-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Rate Matrix
@@ -2569,7 +2569,7 @@ export function RateCardPage() {
             type="button"
             onClick={() => setMobileView('masters')}
             className={`px-3 py-1.5 rounded-md transition-colors ${
-              mobileView === 'masters' ? 'bg-white text-orange-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
+              mobileView === 'masters' ? 'bg-white text-primary-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Master Data
@@ -2688,7 +2688,7 @@ export function RateCardPage() {
           className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium border animate-fade-in flex items-center gap-2 ${
             toast.type === 'error'
               ? 'bg-rose-900 text-white border-rose-700'
-              : 'bg-slate-900 text-white border-slate-700'
+              : 'bg-white text-slate-900 border-secondary'
           }`}
         >
           <span

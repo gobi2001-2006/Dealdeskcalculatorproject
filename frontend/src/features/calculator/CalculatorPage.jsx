@@ -52,6 +52,7 @@ import { useProposal } from '../../context/ProposalContext'
 import { CalculationNotices } from '../../components/common/CalculationNotices'
 import { formatMoney, readCalculationTotals } from '../../utils/calculationView'
 import { canEditConfigurator, sessionRoleLabel } from '../../auth/session'
+import { PROPOSAL_LOCKED_MESSAGE, isProposalLocked } from '../../utils/proposalLock'
 
 const MASTER_SOURCES = [
   ['countries', getCountries, 'countries'],
@@ -113,7 +114,8 @@ export function CalculatorPage() {
   const [calculatedInputsSignature, setCalculatedInputsSignature] = useState(null)
   const [toastMessage, setToastMessage] = useState('')
   const [toastType, setToastType] = useState('success') // 'success' | 'warning' | 'error'
-  const canEdit = canEditConfigurator()
+  const isLocked = isProposalLocked(clientInfo?.status)
+  const canEdit = canEditConfigurator() && !isLocked
 
   // Input signature to detect when parameters change after calculation
   const currentInputsSignature = useMemo(() => {
@@ -235,6 +237,7 @@ export function CalculatorPage() {
         setClientInfo((prev) => ({
           ...prev,
           ...loadedClient,
+          needsLoad: false,
           hubspot: hubspotStatus?.has_imported_deal ? hubspotStatus : prev.hubspot || null,
         }))
         setCountryConfigs(loadedConfigs)
@@ -269,13 +272,15 @@ export function CalculatorPage() {
     if (urlProposalId) {
       const needsReload =
         String(clientInfo.proposalId) !== String(urlProposalId) ||
-        (countryConfigs.length === 0 && reloadedIdRef.current !== String(urlProposalId))
+        // A HubSpot import fills in only part of the state: load the saved proposal once, so its
+        // currency, deployment and pricing model are shown too.
+        ((countryConfigs.length === 0 || clientInfo.needsLoad) && reloadedIdRef.current !== String(urlProposalId))
       if (needsReload) {
         reloadedIdRef.current = String(urlProposalId)
         handleReloadProposal(urlProposalId)
       }
     }
-  }, [urlProposalId, handleReloadProposal, clientInfo.proposalId, countryConfigs.length, masters.isLoading])
+  }, [urlProposalId, handleReloadProposal, clientInfo.proposalId, clientInfo.needsLoad, countryConfigs.length, masters.isLoading])
 
   // Handle Client Info Changes
   const handleChangeClientInfo = (field, value) => {
@@ -431,7 +436,7 @@ export function CalculatorPage() {
   }, [baseResult, isCalculationStale])
 
   return (
-    <div className="h-screen h-[100dvh] max-h-screen w-full flex flex-col bg-slate-100 overflow-hidden text-slate-800 antialiased font-sans">
+    <div className="h-screen h-[100dvh] max-h-screen w-full flex flex-col bg-white overflow-hidden text-slate-800 antialiased font-sans">
       {/* 1. Top Navigation */}
       <div className="shrink-0">
         <CatalogueTopNav
@@ -480,7 +485,7 @@ export function CalculatorPage() {
       )}
 
       {/* 3. Main Workspace */}
-      <div className="flex-1 min-h-0 overflow-y-auto bg-slate-100">
+      <div className="flex-1 min-h-0 overflow-y-auto bg-white">
         <main
           className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-8"
           aria-label="Proposal Configurator Workspace"
@@ -535,7 +540,7 @@ export function CalculatorPage() {
                 <button
                   type="button"
                   onClick={() => handleReloadProposal()}
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-300"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-full bg-white border border-primary-600 text-primary-600 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-300 hover:border-primary-400 hover:text-primary-400"
                   title="Reload saved proposal"
                 >
                   <RotateCcw className="w-4 h-4 text-slate-500" aria-hidden="true" />
@@ -547,9 +552,9 @@ export function CalculatorPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddCountryOpen(true)}
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-full bg-white border border-primary-600 text-primary-600 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-200 hover:border-primary-400 hover:text-primary-400"
                 >
-                  <Plus className="w-4 h-4 text-orange-600" aria-hidden="true" />
+                  <Plus className="w-4 h-4 text-primary-600" aria-hidden="true" />
                   <span>Add Country</span>
                 </button>
               )}
@@ -559,7 +564,7 @@ export function CalculatorPage() {
                   type="button"
                   onClick={handleTriggerSave}
                   disabled={isSaving}
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-full bg-white border border-primary-600 text-primary-600 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:opacity-50 hover:border-primary-400 hover:text-primary-400"
                 >
                   <Save className="w-4 h-4 text-slate-600" aria-hidden="true" />
                   <span>{clientInfo.proposalId ? 'Update Proposal' : 'Save Proposal'}</span>
@@ -570,7 +575,7 @@ export function CalculatorPage() {
                 type="button"
                 onClick={handleTriggerCalculation}
                 disabled={isCalculating}
-                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-1 disabled:opacity-50"
               >
                 <Calculator className="w-4 h-4" aria-hidden="true" />
                 <span>{isCalculating ? 'Calculating...' : 'Calculate Pricing'}</span>
@@ -582,7 +587,10 @@ export function CalculatorPage() {
             <div role="status" className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-[12px] text-amber-900 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
               <span>
-                <strong>Read-Only Mode:</strong> Your role ({sessionRoleLabel()}) has view access. Modifying configurations and saving proposals are restricted to Sales, Presales, and Legal roles.
+                <strong>Read-Only Mode:</strong>{' '}
+                {isLocked
+                  ? PROPOSAL_LOCKED_MESSAGE
+                  : `Your role (${sessionRoleLabel()}) has view access. An Admin can allow editing on Roles & Permissions.`}
               </span>
             </div>
           )}
@@ -626,7 +634,7 @@ export function CalculatorPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-[19px] sm:text-[20px] font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                  <Globe className="w-5 h-5 text-orange-600" aria-hidden="true" />
+                  <Globe className="w-5 h-5 text-primary-600" aria-hidden="true" />
                   <span>Regional Country Configurations ({countryConfigs.length})</span>
                 </h2>
                 <p className="text-[11px] text-slate-500">
@@ -638,7 +646,7 @@ export function CalculatorPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddCountryOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold text-orange-600 hover:text-orange-700 hover:bg-orange-50 rounded-lg transition-colors border border-transparent hover:border-orange-200"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold text-primary-600 hover:text-primary-700 hover:bg-primary-50 rounded-lg transition-colors border border-transparent hover:border-primary-200"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Add Another Country</span>
@@ -660,7 +668,7 @@ export function CalculatorPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddCountryOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Add First Country</span>

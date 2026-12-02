@@ -40,7 +40,7 @@ describe('Page 5 — Pricing & Discounts', () => {
     installFakeApi(apiClient, routes())
     renderPage()
     const link = screen.getByRole('link', { name: 'Pricing & Discounts' })
-    expect(link).toHaveClass('border-orange-500')
+    expect(link).toHaveClass('border-secondary')
     expect(link.getAttribute('href')).toBe('/pricing-discounts')
     for (const name of ['Masters', 'Proposal', 'Approvals', 'Admin', 'Proposal Configurator', 'Proposal Summary']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument()
@@ -233,7 +233,6 @@ describe('Page 5 — Pricing & Discounts', () => {
     installFakeApi(apiClient, routes())
     renderPage()
     const policiesCard = await screen.findByRole('region', { name: /Approval Governance Policies/i })
-    expect(within(policiesCard).getByText('Not enforced yet')).toBeInTheDocument()
     await waitFor(() => expect(within(policiesCard).getAllByText('Not configured')).toHaveLength(4))
     expect(within(policiesCard).queryByText(/%$/)).not.toBeInTheDocument()
   })

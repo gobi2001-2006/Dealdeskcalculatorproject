@@ -62,7 +62,7 @@ export function RateCardProductsSidebar({
       {/* 1. Header with Catalog count */}
       <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-orange-600" aria-hidden="true" />
+          <Layers className="w-4 h-4 text-primary-600" aria-hidden="true" />
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
             Products & Families
           </span>
@@ -81,7 +81,7 @@ export function RateCardProductsSidebar({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search families..."
-            className="w-full pl-9 pr-8 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-colors"
+            className="w-full pl-9 pr-8 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-colors"
           />
           {searchQuery && (
             <button
@@ -105,14 +105,14 @@ export function RateCardProductsSidebar({
             onClick={() => onSelectFamily('all')}
             className={`w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] text-left rounded-lg transition-all cursor-pointer ${
               selectedFamilyId === 'all'
-                ? 'bg-orange-50 text-orange-950 font-semibold border border-orange-200/80 shadow-2xs'
+                ? 'bg-primary-50 text-primary-950 font-semibold border border-primary-200/80 shadow-2xs'
                 : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
               <Layers
                 className={`w-4 h-4 shrink-0 ${
-                  selectedFamilyId === 'all' ? 'text-orange-600' : 'text-slate-400'
+                  selectedFamilyId === 'all' ? 'text-primary-600' : 'text-slate-400'
                 }`}
                 aria-hidden="true"
               />
@@ -121,7 +121,7 @@ export function RateCardProductsSidebar({
             <span
               className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono font-medium ${
                 selectedFamilyId === 'all'
-                  ? 'bg-orange-200/80 text-orange-900'
+                  ? 'bg-primary-200/80 text-primary-900'
                   : 'bg-slate-100 text-slate-500'
               }`}
             >
@@ -142,14 +142,14 @@ export function RateCardProductsSidebar({
                 onClick={() => onSelectFamily(family.id)}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] text-left rounded-lg transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-orange-50 text-orange-950 font-semibold border border-orange-200/80 shadow-2xs'
+                    ? 'bg-primary-50 text-primary-950 font-semibold border border-primary-200/80 shadow-2xs'
                     : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-orange-600' : 'text-slate-400'
+                      isActive ? 'text-primary-600' : 'text-slate-400'
                     }`}
                     aria-hidden="true"
                   />
@@ -160,7 +160,7 @@ export function RateCardProductsSidebar({
                 <span
                   className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono font-medium ${
                     isActive
-                      ? 'bg-orange-200/80 text-orange-900'
+                      ? 'bg-primary-200/80 text-primary-900'
                       : 'bg-slate-100 text-slate-500'
                   }`}
                 >
@@ -176,7 +176,7 @@ export function RateCardProductsSidebar({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-[11px] text-orange-600 font-medium hover:underline cursor-pointer"
+                className="text-[11px] text-primary-600 font-medium hover:underline cursor-pointer"
               >
                 Clear search filter
               </button>
@@ -190,7 +190,7 @@ export function RateCardProductsSidebar({
         <button
           type="button"
           onClick={onOpenAddProduct}
-          className="w-full py-2.5 px-4 text-[13px] font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 shadow-2xs transition-all flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 cursor-pointer active:scale-[0.99]"
+          className="w-full py-2.5 px-4 text-[13px] font-semibold rounded-full border border-primary-600 bg-white text-primary-600 shadow-2xs transition-all flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer active:scale-[0.99] hover:border-primary-400 hover:text-primary-400"
           aria-label="Add a new product"
         >
           <Plus className="w-4 h-4 text-slate-600" aria-hidden="true" />

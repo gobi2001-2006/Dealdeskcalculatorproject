@@ -16,12 +16,12 @@ Verifies all 19 security scenarios:
 - Self-approval prevention (creator cannot approve)
 - Cross-approval boundaries (Legal cannot approve L1/CFO; CFO cannot approve L1/Legal)
 - CCXO read-only enforcement
-- Admin boundary enforcement (Masters/Users admin, NOT proposal submitter or approver)
+- Admin access (every page and edit; NOT an approver)
 - Insecure fallback prevention (No payload fallback to user 1)
 - Token impersonation prevention (Bearer token wins over spoofed X-User-Id)
 - Header switch rejection (DEALDESK_ALLOW_USER_ID_HEADER=false)
 - Proposal recall authorization (creator/submitter only)
-- HubSpot import permission restriction (Sales and Presales only)
+- HubSpot import permission restriction (Sales, Presales and Admin only)
 """
 
 from datetime import date, datetime, timezone
@@ -379,6 +379,23 @@ def test_5_business_head_regional_restriction_forbidden_403(rbac_env):
     assert res.status_code == 403
     assert "belongs to region India" in res.json()["detail"] or "your region is APAC" in res.json()["detail"]
 
+    # Named as India's Business Head on Admin -> Approval Workflow: may decide, whatever their own region is.
+    admin = auth_header(rbac_env.tokens["admin"])
+    regions = rbac_env.client.get("/api/admin/regions", headers=admin).json()
+    apac_id = rbac_env.client.get("/api/auth/me", headers=headers).json()["id"]
+    india = next((r for r in regions if r["name"] == "India"), None)
+    body = {"name": "India", "business_head_user_id": apac_id, "status": "inactive"}
+    if india is None:
+        saved = rbac_env.client.post("/api/admin/regions", json=body, headers=admin)
+    else:
+        saved = rbac_env.client.patch(f"/api/admin/regions/{india['id']}", json=body, headers=admin)
+    assert saved.status_code in (200, 201), saved.text
+    decide = lambda: rbac_env.client.post(  # noqa: E731
+        "/api/proposals/1/approvals/1/decision", json={"decision": "approved", "decision_notes": "ok"}, headers=headers)
+    assert decide().status_code == 403  # an inactive region gives no authority
+    rbac_env.client.patch(f"/api/admin/regions/{saved.json()['id']}", json={**body, "status": "active"}, headers=admin)
+    assert decide().status_code == 200
+
 
 # -----------------------------------------------------------------------------
 # Scenario 6: Self-approval prevention: User who created proposal cannot approve
@@ -537,7 +554,7 @@ def test_11_ccxo_view_only_restrictions(rbac_env):
 
 
 # -----------------------------------------------------------------------------
-# Scenario 12: Admin user can access /api/admin/* and mutate masters, but cannot submit or approve proposals
+# Scenario 12: Admin user has every page permission, but cannot approve proposals
 # -----------------------------------------------------------------------------
 def test_12_admin_user_privileges_and_limits(rbac_env):
     token = rbac_env.tokens["admin"]
@@ -556,9 +573,10 @@ def test_12_admin_user_privileges_and_limits(rbac_env):
     )
     assert res_cat.status_code in (200, 201)
 
-    # Submit proposal -> 403 (Admin is NOT a proposal author)
-    res_sub = rbac_env.client.post("/api/proposals/1/submit", json={"notes": "Admin submit"}, headers=headers)
-    assert res_sub.status_code == 403
+    # Every permission except the approval decisions
+    from app.services.permission_service import PERMISSION_CODES, STAGE_PERMISSION
+    held = set(rbac_env.client.get("/api/admin/me", headers=headers).json()["permissions"])
+    assert held == PERMISSION_CODES - set(STAGE_PERMISSION.values())
 
     # Approve stage -> 403 (Admin is NOT an approval authority)
     res_appr = rbac_env.client.post("/api/proposals/1/approvals/1/decision", json={"decision": "approved"}, headers=headers)
@@ -656,11 +674,11 @@ def test_18_recall_authorization_only_submitter(rbac_env):
 
 
 # -----------------------------------------------------------------------------
-# Scenario 19: HubSpot import permission: Only Sales and Presales can invoke /api/integrations/hubspot/import
+# Scenario 19: HubSpot import permission: Only Sales, Presales and Admin can invoke /api/integrations/hubspot/import
 # -----------------------------------------------------------------------------
 def test_19_hubspot_import_permissions(rbac_env):
-    # Non-authorized roles: Admin, Legal, CFO, CCXO, Business Head -> 403
-    for role_key in ("admin", "legal", "cfo", "ccxo", "bh_india"):
+    # Non-authorized roles: Legal, CFO, CCXO, Business Head -> 403
+    for role_key in ("legal", "cfo", "ccxo", "bh_india"):
         token = rbac_env.tokens[role_key]
         res = rbac_env.client.post(
             "/api/integrations/hubspot/import",
@@ -669,11 +687,11 @@ def test_19_hubspot_import_permissions(rbac_env):
         )
         assert res.status_code == 403, f"Role {role_key} should be forbidden from importing HubSpot deals"
 
-    # Authorized roles: Sales and Presales have permission (mock deal import to avoid external API calls)
+    # Authorized roles: Sales, Presales and Admin have permission (mock deal import to avoid external API calls)
     with patch("app.api.routes.hubspot.import_deal_to_proposal") as mock_import:
         mock_import.return_value = {"proposal_id": 1, "status": "imported"}
 
-        for role_key in ("sales", "presales"):
+        for role_key in ("sales", "presales", "admin"):
             token = rbac_env.tokens[role_key]
             res = rbac_env.client.post(
                 "/api/integrations/hubspot/import",

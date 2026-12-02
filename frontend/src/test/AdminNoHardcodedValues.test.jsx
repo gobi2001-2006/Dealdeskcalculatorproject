@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import apiClient from '../api/client'
 import { ProposalProvider } from '../context/ProposalContext'
@@ -104,6 +104,31 @@ describe('Admin module shows backend data only', () => {
     expect(within(preview).getByText('Sales Lead')).toBeInTheDocument()
   })
 
+  it('adds an active region and keeps unsaved ceilings', async () => {
+    let regions = []
+    const api = installFakeApi(apiClient, routes({
+      'GET /admin/workflow': () => ({ ...EMPTY_WORKFLOW, regions }),
+      'POST /admin/regions': (body) => {
+        regions = [{ id: 3, ...body, business_head_name: null, countries: [] }]
+        return { id: 3 }
+      },
+    }))
+    renderAdmin('workflow')
+    const form = await screen.findByRole('form', { name: 'Add region' })
+    const add = within(form).getByRole('button', { name: 'Add region' })
+    expect(add).toBeEnabled()
+    fireEvent.click(add)
+    expect(await screen.findByText('Enter a region name.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/Line-level discount ceiling/), { target: { value: '12' } })
+    fireEvent.change(within(form).getByLabelText('Region name'), { target: { value: ' Gulf ' } })
+    fireEvent.click(add)
+    expect(await screen.findByRole('combobox', { name: 'Status of Gulf' })).toHaveValue('active')
+    expect(api.calls.find((c) => c.method === 'POST').body)
+      .toEqual({ name: 'Gulf', sub_regions: null, business_head_user_id: null, status: 'active' })
+    expect(screen.getByLabelText(/Line-level discount ceiling/)).toHaveValue(12)
+  })
+
   it('says when no notification rules exist', async () => {
     installFakeApi(apiClient, routes())
     renderAdmin('notifications')
@@ -131,5 +156,30 @@ describe('Admin module shows backend data only', () => {
     expect(await screen.findByText('Live preview · using P-77')).toBeInTheDocument()
     expect(screen.getByText('Desk <desk@t.test>')).toBeInTheDocument()
     expect(screen.getByText('Dana Owner <dana@t.test> · Sales Lead (proposal owner)')).toBeInTheDocument()
+  })
+
+  it('scrolls only the admin scroll pane when clicking New region', async () => {
+    installFakeApi(apiClient, routes())
+    renderAdmin('workflow')
+    const newRegionBtn = await screen.findByRole('button', { name: /New region/i })
+    const form = screen.getByRole('form', { name: 'Add region' })
+    const regionInput = within(form).getByLabelText('Region name')
+    const scroller = screen.getByTestId('admin-scroll')
+
+    const scrollToSpy = vi.fn()
+    scroller.scrollTo = scrollToSpy
+    Object.defineProperty(scroller, 'clientHeight', { value: 400, configurable: true })
+    scroller.getBoundingClientRect = () => ({ top: 100, bottom: 500, height: 400 })
+    regionInput.getBoundingClientRect = () => ({ top: 700, bottom: 738, height: 38 })
+
+    const scrollIntoViewSpy = vi.fn()
+    regionInput.scrollIntoView = scrollIntoViewSpy
+    const focusSpy = vi.spyOn(regionInput, 'focus')
+
+    fireEvent.click(newRegionBtn)
+
+    expect(scrollIntoViewSpy).not.toHaveBeenCalled()
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 419, behavior: 'smooth' })
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
   })
 })

@@ -285,7 +285,7 @@ export function UsersTab({ meta, me }) {
                       aria-label={`Active: ${u.full_name}`}
                       disabled={disabled}
                       onClick={() => save(u, { is_active: !u.is_active })}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${u.is_active ? 'bg-emerald-700' : 'bg-slate-300'}`}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${u.is_active ? 'bg-primary-600' : 'bg-slate-300'}`}
                     >
                       <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${u.is_active ? 'translate-x-5' : 'translate-x-0.5'}`} />
                     </button>
@@ -303,7 +303,7 @@ export function UsersTab({ meta, me }) {
         </table>
       </div>
       <p className="mt-2 text-[12px] text-slate-500">
-        Last sign-in is recorded by the login service; this application has no sign-in yet, so it shows “—”.
+        Last sign-in shows “—” until the user has signed in.
       </p>
     </section>
   )

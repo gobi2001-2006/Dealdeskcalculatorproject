@@ -266,7 +266,7 @@ export function RateCardCenterEditor({
                 key={family.id}
                 className="bg-white border border-slate-200 rounded-xl p-6 text-center shadow-2xs space-y-3"
               >
-                <div className="w-10 h-10 mx-auto rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                <div className="w-10 h-10 mx-auto rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center">
                   <Package className="w-5 h-5" />
                 </div>
                 <div>
@@ -280,7 +280,7 @@ export function RateCardCenterEditor({
                     <button
                       type="button"
                       onClick={() => onOpenAddPackRate(family.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add Pack Rate</span>
@@ -378,7 +378,7 @@ export function RateCardCenterEditor({
     if (allSections.length === 0) {
       return (
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center shadow-2xs space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
+          <div className="w-12 h-12 mx-auto rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center">
             <Layers className="w-6 h-6" />
           </div>
           <div>
@@ -394,7 +394,7 @@ export function RateCardCenterEditor({
               <button
                 type="button"
                 onClick={() => onOpenAddPackRate(selectedFamilyId !== 'all' ? selectedFamilyId : null)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Pack Rate</span>
@@ -438,7 +438,7 @@ export function RateCardCenterEditor({
                 aria-label="Deployment Architecture"
                 value={selectedDeployment}
                 onChange={(e) => onChangeDeployment(e.target.value)}
-                className="w-full pl-3.5 pr-9 py-2 text-[14px] font-medium text-slate-800 bg-white border border-slate-300 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer appearance-none"
+                className="w-full pl-3.5 pr-9 py-2 text-[14px] font-medium text-slate-800 bg-white border border-slate-300 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 cursor-pointer appearance-none"
               >
                 {deploymentModels.map((m) => (
                   <option key={m.id} value={m.name}>
@@ -465,7 +465,7 @@ export function RateCardCenterEditor({
                 aria-label="Commercial Pricing Model"
                 value={selectedPricingModel}
                 onChange={(e) => onChangePricingModel(e.target.value)}
-                className="w-full pl-3.5 pr-9 py-2 text-[14px] font-medium text-slate-800 bg-white border border-slate-300 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer appearance-none"
+                className="w-full pl-3.5 pr-9 py-2 text-[14px] font-medium text-slate-800 bg-white border border-slate-300 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 cursor-pointer appearance-none"
               >
                 {availablePricingModels.length > 0 ? (
                   availablePricingModels.map((pm) => (
@@ -497,7 +497,7 @@ export function RateCardCenterEditor({
                   aria-label="Rate Country"
                   value={selectedCountryId}
                   onChange={(e) => onChangeCountry(e.target.value)}
-                  className="w-full pl-3.5 pr-9 py-2 text-[14px] font-medium text-slate-800 bg-white border border-slate-300 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer appearance-none"
+                  className="w-full pl-3.5 pr-9 py-2 text-[14px] font-medium text-slate-800 bg-white border border-slate-300 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 cursor-pointer appearance-none"
                 >
                   {countries.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -522,13 +522,13 @@ export function RateCardCenterEditor({
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-slate-500">Scope:</span>
             {activeFamily ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-orange-100 text-orange-800 border border-orange-200">
-                <Filter className="w-3.5 h-3.5 text-orange-600" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-primary-100 text-primary-800 border border-primary-200">
+                <Filter className="w-3.5 h-3.5 text-primary-600" aria-hidden="true" />
                 <span>Filtered by: {activeFamily.name}</span>
                 <button
                   type="button"
                   onClick={onClearFamilyFilter}
-                  className="p-0.5 hover:bg-orange-200 rounded-full cursor-pointer"
+                  className="p-0.5 hover:bg-primary-200 rounded-full cursor-pointer"
                   title="Clear family filter"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -547,7 +547,7 @@ export function RateCardCenterEditor({
                 <button
                   type="button"
                   onClick={() => onOpenAddPackRate(selectedFamilyId !== 'all' ? selectedFamilyId : null)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-[12px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-[12px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Pack</span>
@@ -573,7 +573,7 @@ export function RateCardCenterEditor({
               onClick={() => setActiveTab('rate-matrix')}
               className={`px-3.5 py-2 rounded-md flex items-center gap-2 transition-all cursor-pointer ${
                 activeTab === 'rate-matrix'
-                  ? 'bg-white text-orange-600 shadow-2xs font-bold'
+                  ? 'bg-white text-primary-600 shadow-2xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -586,13 +586,13 @@ export function RateCardCenterEditor({
               onClick={() => setActiveTab('registry-table')}
               className={`px-3.5 py-2 rounded-md flex items-center gap-2 transition-all cursor-pointer ${
                 activeTab === 'registry-table'
-                  ? 'bg-white text-orange-600 shadow-2xs font-bold'
+                  ? 'bg-white text-primary-600 shadow-2xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <TableProperties className="w-4 h-4" />
               <span>Full Registry Table</span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-orange-100 text-orange-800 font-mono">
+              <span className="text-[10px] px-2 py-0.5 rounded bg-primary-100 text-primary-800 font-mono">
                 6 Dimensions
               </span>
             </button>
@@ -602,7 +602,7 @@ export function RateCardCenterEditor({
               onClick={() => setActiveTab('service-rates')}
               className={`px-3.5 py-2 rounded-md flex items-center gap-2 transition-all cursor-pointer ${
                 activeTab === 'service-rates'
-                  ? 'bg-white text-orange-600 shadow-2xs font-bold'
+                  ? 'bg-white text-primary-600 shadow-2xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -686,7 +686,7 @@ export function RateCardCenterEditor({
         <div className="space-y-8">
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3 shadow-2xs">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center shrink-0">
                 <Server className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>

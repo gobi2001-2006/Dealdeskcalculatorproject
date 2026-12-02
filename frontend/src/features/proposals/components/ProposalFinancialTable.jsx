@@ -45,15 +45,15 @@ export function ProposalFinancialTable({ snapshotPayload = null, showDiscounts =
               const native = p.native_currency_code
               return (
                 <Fragment key={p.product_key || p.product_code}>
-                  <tr className="bg-[#0B1528] text-white">
+                  <tr className="bg-primary-100 text-slate-900">
                     <td className="py-3 px-4 font-bold text-[14px]" colSpan={5}>
-                      {p.product_name} <span className="font-mono text-orange-300 text-[11px]">({p.product_code})</span>
+                      {p.product_name} <span className="font-mono text-primary-600 text-[11px]">({p.product_code})</span>
                       {p.country_name && (
-                        <span className="ml-2 px-2 py-0.5 rounded bg-white/10 text-[10px] font-semibold text-orange-200">
+                        <span className="ml-2 px-2 py-0.5 rounded bg-white text-[10px] font-semibold text-primary-600">
                           Delivered from {p.country_name}
                         </span>
                       )}
-                      <span className="ml-2 text-[10px] font-mono text-slate-300">
+                      <span className="ml-2 text-[10px] font-mono text-slate-500">
                         Native {native}
                         {native !== reporting ? ` → ${reporting} @ ${p.fx_rate_multiplier} (${p.currency_pair}${p.fx_effective_date ? `, ${p.fx_effective_date}` : ''})` : ''}
                       </span>
@@ -65,9 +65,9 @@ export function ProposalFinancialTable({ snapshotPayload = null, showDiscounts =
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
                           {li.pack_version_id ? (
-                            <Package className="w-4 h-4 text-orange-600 shrink-0" aria-hidden="true" />
+                            <Package className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
                           ) : (
-                            <Sparkles className="w-4 h-4 text-orange-500 shrink-0" aria-hidden="true" />
+                            <Sparkles className="w-4 h-4 text-primary-500 shrink-0" aria-hidden="true" />
                           )}
                           <span className="font-semibold text-slate-900 text-[13px]">{li.target_name}</span>
                           <span className="text-[10px] text-slate-500">
@@ -75,7 +75,7 @@ export function ProposalFinancialTable({ snapshotPayload = null, showDiscounts =
                           </span>
                         </div>
                         {showDiscounts && Number(li.item_discount_pct) > 0 && (
-                          <div className="mt-1 ml-6 text-[10px] text-orange-700 font-medium">
+                          <div className="mt-1 ml-6 text-[10px] text-primary-700 font-medium">
                             Line discount {li.item_discount_pct}% = −{formatMoney(li.item_discount_amount, li.currency_code)}
                           </div>
                         )}
@@ -106,7 +106,7 @@ export function ProposalFinancialTable({ snapshotPayload = null, showDiscounts =
                   ))}
 
                   {showDiscounts && (Number(p.subscription_discount_pct) > 0 || Number(p.service_discount_pct) > 0) && (
-                    <tr className="bg-orange-50/60 text-[11px] text-orange-900 font-medium">
+                    <tr className="bg-primary-50/60 text-[11px] text-primary-900 font-medium">
                       <td className="py-2.5 px-4" colSpan={5}>
                         {/* Overall discounts are set per country (stored on the country block). */}
                         {p.country_name ? `${p.country_name} overall subscription discount` : 'Overall subscription discount'}{' '}
@@ -137,7 +137,7 @@ export function ProposalFinancialTable({ snapshotPayload = null, showDiscounts =
             })}
           </tbody>
           <tfoot>
-            <tr className="bg-orange-600 text-white font-bold">
+            <tr className="bg-primary-600 text-white font-bold">
               <td className="py-3.5 px-4 text-[14px]">Grand Total ({reporting})</td>
               <td className="py-3.5 px-3 text-right font-mono text-[13px] sm:text-[14px]">{formatMoney(snapshotPayload.total_subscription_annual_reporting_currency, reporting)}</td>
               <td className="py-3.5 px-3 text-right font-mono text-[13px] sm:text-[14px]">{formatMoney(snapshotPayload.total_subscription_contract_reporting_currency, reporting)}</td>

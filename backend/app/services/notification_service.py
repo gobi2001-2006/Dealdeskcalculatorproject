@@ -20,10 +20,11 @@ import re
 from typing import Any, Optional
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.models.admin import AdminSetting, EmailLog, NotificationRule, Region
 from app.models.governance import Role, User, UserRole
+from app.models.integrations import CrmSyncLog
 from app.models.proposals import Approval, Proposal, ProposalVersion
 
 logger = logging.getLogger(__name__)
@@ -69,12 +70,49 @@ def get_sender_settings(db: Session) -> dict[str, Optional[str]]:
     return {f: (value or {}).get(f) for f in SENDER_FIELDS}
 
 
+def _country_region(proposal: Proposal) -> Optional[str]:
+    if not proposal.countries:
+        return None
+    primary = next((c for c in proposal.countries if c.is_primary_deployment), proposal.countries[0])
+    return primary.country.region if primary.country is not None else None
+
+
+def proposal_regions(db: Session, proposals: list[Proposal]) -> dict[int, str]:
+    """Region (ADR) of each proposal, by proposal id, with a fixed number of queries.
+
+    1. The Region confirmed when the deal was imported from HubSpot, when it is an active region
+       on Admin -> Approval Workflow.
+    2. The region of the primary country (if one is linked).
+    3. The imported name even without a matching region, so the route shows what is not set up.
+    4. Global.
+    """
+    deal_ids = {str(p.deal_id) for p in proposals if p.deal_id is not None}
+    imported: dict[int, str] = {}
+    if deal_ids:
+        rows = db.execute(
+            select(CrmSyncLog.payload_snapshot)
+            .where(CrmSyncLog.crm_provider == "hubspot", CrmSyncLog.direction == "inbound",
+                   CrmSyncLog.status == "success", CrmSyncLog.entity_type == "deals",
+                   CrmSyncLog.entity_id.in_(deal_ids))
+            .order_by(CrmSyncLog.id)
+        ).scalars()
+        for snapshot in rows:  # ordered by id, so the latest import wins
+            if snapshot and snapshot.get("proposal_id") is not None:
+                imported[snapshot["proposal_id"]] = (snapshot.get("region") or "").strip()
+    active = {}
+    if any(imported.values()):
+        active = {name.strip().lower(): name
+                  for name in db.execute(select(Region.name).where(Region.status == "active")).scalars()}
+    result = {}
+    for p in proposals:
+        name = imported.get(p.id)
+        result[p.id] = (active.get(name.lower()) if name else None) or _country_region(p) or name or "Global"
+    return result
+
+
 def proposal_region(proposal: Proposal) -> str:
-    if proposal.countries:
-        primary = next((c for c in proposal.countries if c.is_primary_deployment), proposal.countries[0])
-        if primary is not None and primary.country is not None and primary.country.region:
-            return primary.country.region
-    return "Global"
+    db = object_session(proposal)
+    return proposal_regions(db, [proposal])[proposal.id] if db is not None else _country_region(proposal) or "Global"
 
 
 def _users_with_role(db: Session, role_code: str) -> list[User]:

@@ -1,29 +1,29 @@
 /* Adrenalin Deal Desk — sign-in page (plain CSS, scoped to .login-page).
-   Palette: the app's slate + emerald; brand spectrum from the Adrenalin logo. */
+   Palette and fonts: the Adrenalin Max 2.0 style guide (src/index.css); spectrum from the logo. */
 
 .login-page {
-  /* App palette (slate + emerald, as on the Masters / Proposal / Approvals pages). */
-  --bg: #f1f5f9;
-  --text: #1e293b;
+  /* Style guide colours. */
+  --bg: #eff3f8;
+  --text: #38385c;
   --card: #ffffff;
-  --border: #e2e8f0;
-  --primary: #059669;
-  --primary-hover: #047857;
-  --muted: #94a3b8;
-  --soft: #64748b;
-  --ink: #0b1528;
-  --primary-tint: #ecfdf5;
-  --primary-line: #a7f3d0;
-  --error: #be123c;
-  --error-bg: #fff1f2;
-  --error-line: #fecdd3;
-  --info: #0f766e;
-  --info-bg: #f0fdfa;
-  --info-line: #99f6e4;
-  --focus: 0 0 0 3px rgba(5, 150, 105, 0.25);
+  --border: #c5c5c5;
+  --primary: #2c6691;
+  --primary-hover: #64a0cc;
+  --muted: #74748d;
+  --soft: #74748d;
+  --ink: #2c6691;
+  --primary-tint: #e8ecbc;
+  --primary-line: #c6cf58;
+  --error: #b53030;
+  --error-bg: #fdf2f2;
+  --error-line: #eaa9a9;
+  --info: #2c6691;
+  --info-bg: #f6f9fc;
+  --info-line: #cae3f3;
+  --focus: 0 0 0 3px rgba(100, 160, 204, 0.35);
   --spectrum: linear-gradient(90deg, #ec4f7a, #f6a23a, #f2dc3f, #7cc576, #3fb8e6, #5b6fd6);
-  --display-font: 'Space Grotesk', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --body-font: Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --display-font: var(--font-display);
+  --body-font: var(--font-sans);
 
   display: grid;
   grid-template-columns: 52fr 48fr;
@@ -95,12 +95,12 @@
   margin: 0;
   font-size: 16px;
   line-height: 1.65;
-  color: #94a3b8;
+  color: #fafafa;
 }
 
 .login-art__foot {
   font-size: 13px;
-  color: #64748b;
+  color: #e6ecf4;
 }
 
 /* ── Right: form ────────────────────────────────────────────────────────── */
@@ -126,7 +126,7 @@
 .login-box__title {
   margin: 0 0 6px;
   font: 700 28px / 1.2 var(--display-font);
-  color: var(--ink);
+  color: var(--text);
 }
 
 .login-box__sub {
@@ -179,7 +179,7 @@
   color: var(--text);
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 4px;
   padding: 12px 14px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -281,7 +281,7 @@
   padding: 2px 0;
   font: inherit;
   font-weight: 600;
-  color: var(--primary-hover);
+  color: var(--primary);
   cursor: pointer;
   border-radius: 4px;
 }
@@ -298,8 +298,8 @@
   width: 100%;
   min-height: 48px;
   padding: 12px 16px;
-  border-radius: 8px;
-  font: 600 16px var(--body-font);
+  border-radius: 999px;
+  font: 700 14px var(--body-font);
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -321,7 +321,7 @@
 
 .login-btn--sso {
   margin-top: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--primary);
   background: var(--card);
   color: var(--ink);
 }
@@ -400,7 +400,7 @@
 .login-role:hover:not(:disabled) {
   border-color: var(--primary-line);
   background: var(--primary-tint);
-  color: var(--primary-hover);
+  color: var(--primary);
 }
 
 .login-role:disabled {

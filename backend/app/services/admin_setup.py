@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.models.admin import ApprovalWorkflowStage, NotificationRule, RolePermission
 from app.models.governance import Role
+from app.services.permission_service import ADMIN_LOCKED
 
 # Role descriptions (shown on Admin -> Users).
 ROLE_DESCRIPTIONS: dict[str, str] = {
@@ -47,15 +48,7 @@ PERMISSIONS: dict[str, list[str]] = {
               "approval.final_l2_legal", "approval.view_history"],
     "cfo": ["proposal.view", "approval.final_l2_cfo", "approval.view_history"],
     "ccxo": ["proposal.view", "approval.view_history"],
-    "admin": [
-        "proposal.view",
-        "approval.view_history",
-        "admin.users",
-        "admin.roles",
-        "admin.workflow",
-        "admin.notifications",
-        "admin.masters",
-    ],
+    "admin": sorted(ADMIN_LOCKED),  # every page; approval decisions stay with the approvers
 }
 
 # Approval stages: (stage_code, label, sub_label, condition_text, approver role, routing, order).

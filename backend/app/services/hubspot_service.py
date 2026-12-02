@@ -410,50 +410,7 @@ class MockHubSpotProvider:
                     copy_deal["hubspot_deal_id"] = deal_id_clean.upper()
                 return copy_deal
 
-        # Fallback synthesized deal if user enters arbitrary numeric ID
-        return {
-            "hubspot_deal_id": str(deal_id),
-            "deal_name": f"Enterprise Deal {deal_id}",
-            "company_name": "Sample Enterprise Corp",
-            "stage": "Qualified",
-            "stage_id": "qualifiedtobuy",
-            "pipeline": "Net New Pipeline",
-            "pipeline_id": "default",
-            "is_p3_eligible": True,
-            "country": "India",
-            "region": "APAC",
-            "sub_region": "South Asia",
-            "currency": "INR",
-            "amount": 750000.0,
-            "deal_owner": "Commercial Desk Analyst",
-            "close_date": date.today().isoformat(),
-            "deal_type": "New Business",
-            "is_demo_data": True,
-            "hosting_model": "Public Cloud",
-            "company_headcount_segment": "500-1000",
-            "productsolutions": "Adrenalin Core HCM;Payroll",
-            "products": ["Adrenalin Core HCM", "Payroll"],
-            "tcv": 750000.0,
-            "acv": 750000.0,
-            "arr": 750000.0,
-            "company": {
-                "name": "Sample Enterprise Corp",
-                "industry": "Technology",
-                "employees": 500,
-                "country": "India",
-            },
-            "contacts": [
-                {
-                    "id": "c_auto_1",
-                    "name": "Lead Stakeholder",
-                    "email": f"contact@{deal_id}.sample.com",
-                    "role_title": "CHRO",
-                    "phone": "+91 98000 11222",
-                    "is_primary": True,
-                    "is_included": True,
-                }
-            ],
-        }
+        raise HubSpotNotFoundError("The requested HubSpot record was not found.")
 
 
 # =============================================================================

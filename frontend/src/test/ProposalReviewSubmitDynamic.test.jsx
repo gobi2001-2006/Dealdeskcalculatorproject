@@ -260,4 +260,58 @@ describe('Step 6: Review & Submit Dynamic Implementation', () => {
     expect(submitBtn).toBeDisabled()
     expect(screen.getByText(/Submit is disabled until all 8 checklist criteria are fulfilled/i)).toBeInTheDocument()
   })
+
+  it('lets Sales reopen a returned proposal, after confirming', async () => {
+    const base = {
+      proposal_id: 102, proposal_code: 'PROP-102', version_no: 1, is_ready: true,
+      completed_count: 8, total_count: 8, readiness_percentage: 100, checklist: [],
+      commercials: { currency: 'USD', net_total: 1, gross_total: 1, effective_discount_pct: 0, discount_breaches_count: 0 },
+    }
+    proposalsApi.getProposalReadiness
+      .mockResolvedValueOnce({ ...base, status: 'rejected' })
+      .mockResolvedValue({ ...base, status: 'draft' })
+    proposalsApi.getProposalApprovalRoute.mockResolvedValue({ proposal_id: 102, approval_stages: [] })
+    proposalsApi.getProposalActivity.mockResolvedValue([])
+    proposalsApi.recallProposalSubmission.mockResolvedValue({ status: 'draft' })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    render(
+      <MemoryRouter>
+        <ProposalProvider initialProposal={{ clientInfo: { proposalId: 102 } }}>
+          <ProposalReviewSubmitPage />
+        </ProposalProvider>
+      </MemoryRouter>
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Reopen for changes/i }))
+    await waitFor(() => expect(proposalsApi.recallProposalSubmission).toHaveBeenCalledTimes(1))
+    expect(confirm).toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Reopen for changes/i })).not.toBeInTheDocument())
+    confirm.mockRestore()
+  })
+
+  it('names a refused recall as such and keeps the page', async () => {
+    proposalsApi.getProposalReadiness.mockResolvedValue({
+      proposal_id: 103, proposal_code: 'PROP-103', version_no: 1, is_ready: true, status: 'under_review',
+      completed_count: 8, total_count: 8, readiness_percentage: 100, checklist: [],
+    })
+    proposalsApi.getProposalApprovalRoute.mockResolvedValue({ proposal_id: 103, approval_stages: [] })
+    proposalsApi.getProposalActivity.mockResolvedValue([])
+    proposalsApi.recallProposalSubmission.mockRejectedValueOnce({ response: { data: { detail: 'Only the proposal submitter can recall this proposal.' } } })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    render(
+      <MemoryRouter>
+        <ProposalProvider initialProposal={{ clientInfo: { proposalId: 103 } }}>
+          <ProposalReviewSubmitPage />
+        </ProposalProvider>
+      </MemoryRouter>
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Recall to Draft/i }))
+    expect(await screen.findByText('The proposal was not recalled')).toBeInTheDocument()
+    expect(screen.getByText('Only the proposal submitter can recall this proposal.')).toBeInTheDocument()
+    expect(screen.queryByText('Failed to load proposal governance details')).not.toBeInTheDocument()
+    confirm.mockRestore()
+  })
 })

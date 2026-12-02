@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Plus, Save, Trash2 } from 'lucide-react'
 import { adminApi, adminErrorMessage } from '../../api/adminApi'
 import { Notice, SectionHeader } from './adminUi'
@@ -9,6 +9,8 @@ const CEILINGS = [
   { key: 'overall_discount', label: 'Proposal-level discount ceiling', hint: 'overall subscription / services discount' },
   { key: 'gm_floor', label: 'Gross margin floor', hint: 'shown on Pricing screen' },
 ]
+
+const EMPTY_REGION = { name: '', sub_regions: '', business_head_user_id: null }
 
 function formFrom(wf) {
   const ceilings = {}
@@ -53,17 +55,15 @@ export function ApprovalWorkflowTab({ meta }) {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState({ kind: 'success', text: '' })
   const [regionDrafts, setRegionDrafts] = useState({})
-  const [newRegion, setNewRegion] = useState({ name: '', sub_regions: '' })
+  const [newRegion, setNewRegion] = useState(EMPTY_REGION)
+  const [regionMessage, setRegionMessage] = useState({ kind: 'success', text: '' })
+  const newRegionName = useRef(null)
 
-  async function load() {
-    try {
-      const w = await adminApi.getWorkflow()
-      setWf(w)
-      setForm(formFrom(w))
-      setRegionDrafts({})
-    } catch (e) {
-      setMessage({ kind: 'error', text: adminErrorMessage(e, 'Could not load the approval workflow.') })
-    }
+  /** Refresh the regions only: unsaved ceilings, SLA, approver roles and other region edits stay. */
+  async function reloadRegions(savedId) {
+    const { regions } = await adminApi.getWorkflow()
+    setWf((w) => ({ ...w, regions }))
+    setRegionDrafts((d) => Object.fromEntries(Object.entries(d).filter(([id]) => Number(id) !== savedId)))
   }
 
   useEffect(() => {
@@ -124,40 +124,66 @@ export function ApprovalWorkflowTab({ meta }) {
     setSaving(true)
     try {
       await adminApi.updateRegion(region.id, d)
-      await load()
-      setMessage({ kind: 'success', text: `Region ${d.name} saved.` })
+      await reloadRegions(region.id)
+      setRegionMessage({ kind: 'success', text: `Region ${d.name} saved.` })
     } catch (e) {
-      setMessage({ kind: 'error', text: adminErrorMessage(e, 'Could not save the region.') })
+      setRegionMessage({ kind: 'error', text: adminErrorMessage(e, 'Could not save the region.') })
     } finally {
       setSaving(false)
     }
   }
 
+  /** Scroll only the Admin scroll pane (never overflow-hidden outer wrappers) and focus Region name. */
+  function focusNewRegion() {
+    const el = newRegionName.current
+    if (!el) return
+    const scroller = el.closest?.('[data-testid="admin-scroll"]')
+    if (scroller) {
+      const elRect = el.getBoundingClientRect()
+      const scrollerRect = scroller.getBoundingClientRect()
+      const targetTop = Math.max(0, scroller.scrollTop + (elRect.top - scrollerRect.top) - scroller.clientHeight / 2 + elRect.height / 2)
+      if (typeof scroller.scrollTo === 'function') {
+        scroller.scrollTo({ top: targetTop, behavior: 'smooth' })
+      } else {
+        scroller.scrollTop = targetTop
+      }
+    } else {
+      el.scrollIntoView?.({ block: 'nearest' })
+    }
+    el.focus({ preventScroll: true })
+  }
+
   async function addRegion(e) {
     e.preventDefault()
-    if (!newRegion.name.trim() || saving) return
+    if (saving) return
+    const name = newRegion.name.trim()
+    if (!name) {
+      setRegionMessage({ kind: 'error', text: 'Enter a region name.' })
+      focusNewRegion()
+      return
+    }
     setSaving(true)
     try {
-      await adminApi.createRegion({ name: newRegion.name.trim(), sub_regions: newRegion.sub_regions.trim() || null })
-      setNewRegion({ name: '', sub_regions: '' })
-      await load()
-      setMessage({ kind: 'success', text: 'Region added.' })
+      await adminApi.createRegion({ ...newRegion, name, sub_regions: newRegion.sub_regions.trim() || null, status: 'active' })
+      setNewRegion(EMPTY_REGION)
+      await reloadRegions()
+      setRegionMessage({ kind: 'success', text: `Region ${name} added and active. It can now be assigned to users.` })
     } catch (err) {
-      setMessage({ kind: 'error', text: adminErrorMessage(err, 'Could not add the region.') })
+      setRegionMessage({ kind: 'error', text: adminErrorMessage(err, 'Could not add the region.') })
     } finally {
       setSaving(false)
     }
   }
 
   async function deleteRegion(region) {
-    if (saving || !window.confirm(`Delete region ${region.name}? Its countries will have no region.`)) return
+    if (saving || !window.confirm(`Delete region ${region.name}?`)) return
     setSaving(true)
     try {
       await adminApi.deleteRegion(region.id)
-      await load()
-      setMessage({ kind: 'success', text: `Region ${region.name} deleted.` })
+      await reloadRegions(region.id)
+      setRegionMessage({ kind: 'success', text: `Region ${region.name} deleted.` })
     } catch (e) {
-      setMessage({ kind: 'error', text: adminErrorMessage(e, 'Could not delete the region.') })
+      setRegionMessage({ kind: 'error', text: adminErrorMessage(e, 'Could not delete the region.') })
     } finally {
       setSaving(false)
     }
@@ -167,8 +193,8 @@ export function ApprovalWorkflowTab({ meta }) {
     return {
       name: r.name,
       sub_regions: r.sub_regions || '',
+      status: r.status,
       business_head_user_id: r.business_head_user_id,
-      country_ids: r.countries.map((c) => c.id),
     }
   }
 
@@ -188,9 +214,14 @@ export function ApprovalWorkflowTab({ meta }) {
         title="Approval Workflow"
         description="Discount ceilings decide when commercial approval is needed; the matrix decides who approves each step. Business Head steps route by the proposal’s Region (ADR)."
         actions={
-          <button type="button" className={primaryBtn} onClick={saveWorkflow} disabled={saving || !dirty}>
-            <Save className="w-4 h-4" aria-hidden="true" /> {saving ? 'Saving…' : 'Save workflow'}
-          </button>
+          <>
+            <button type="button" className={secondaryBtn} onClick={focusNewRegion}>
+              <Plus className="w-4 h-4" aria-hidden="true" /> New region
+            </button>
+            <button type="button" className={primaryBtn} onClick={saveWorkflow} disabled={saving || !dirty}>
+              <Save className="w-4 h-4" aria-hidden="true" /> {saving ? 'Saving…' : 'Save workflow'}
+            </button>
+          </>
         }
       />
       <div className="mb-3 space-y-2">
@@ -241,7 +272,7 @@ export function ApprovalWorkflowTab({ meta }) {
                   aria-labelledby="eff-label"
                   aria-checked={form.test_effective_discount}
                   onClick={() => setForm({ ...form, test_effective_discount: !form.test_effective_discount })}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full ${form.test_effective_discount ? 'bg-emerald-700' : 'bg-slate-300'}`}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full ${form.test_effective_discount ? 'bg-primary-600' : 'bg-slate-300'}`}
                 >
                   <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${form.test_effective_discount ? 'translate-x-5' : 'translate-x-0.5'}`} />
                 </button>
@@ -361,7 +392,7 @@ export function ApprovalWorkflowTab({ meta }) {
               )}
               {requiredPreview.map((s, i) => (
                 <li key={s.stage_code} className="flex flex-col items-center text-center w-24">
-                  <span className="w-9 h-9 rounded-full border-2 border-emerald-600 text-emerald-700 flex items-center justify-center font-semibold">{i + 2}</span>
+                  <span className="w-9 h-9 rounded-full border-2 border-primary-600 text-primary-600 flex items-center justify-center font-semibold">{i + 2}</span>
                   <span className="mt-1 text-[10px] uppercase tracking-wider text-slate-500">{s.label}</span>
                   <span className="text-[12px] font-semibold">{roleLabel[form.stages[s.stage_code]]}</span>
                   {s.sub_label && <span className="text-[11px] text-slate-500">{s.sub_label}</span>}
@@ -378,6 +409,25 @@ export function ApprovalWorkflowTab({ meta }) {
 
       <div className={`${cardCls} mt-5`}>
         <h2 className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">Regional Business Heads</h2>
+        <form onSubmit={addRegion} className="flex flex-wrap items-end gap-3 px-5 py-4 border-b border-slate-100 bg-slate-50" aria-label="Add region">
+          <label className="text-[12px] font-medium text-slate-600">Region name
+            <input ref={newRegionName} className={`${inputCls} w-48`} maxLength={100} value={newRegion.name} onChange={(e) => setNewRegion({ ...newRegion, name: e.target.value })} />
+          </label>
+          <label className="text-[12px] font-medium text-slate-600">Sub-regions (optional)
+            <input className={`${inputCls} w-56`} value={newRegion.sub_regions} onChange={(e) => setNewRegion({ ...newRegion, sub_regions: e.target.value })} />
+          </label>
+          <label className="text-[12px] font-medium text-slate-600">Business Head
+            <select className={`${inputCls} w-48`} value={newRegion.business_head_user_id ?? ''}
+              onChange={(e) => setNewRegion({ ...newRegion, business_head_user_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Not assigned</option>
+              {businessHeads.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+            </select>
+          </label>
+          <button type="submit" className={primaryBtn} disabled={saving}>
+            <Plus className="w-4 h-4" aria-hidden="true" /> Add region
+          </button>
+        </form>
+        {regionMessage.text && <div className="px-5 pt-3"><Notice kind={regionMessage.kind}>{regionMessage.text}</Notice></div>}
         <div className="overflow-x-auto">
           <table className="w-full text-[14px]" aria-label="Regional Business Heads">
             <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
@@ -385,13 +435,13 @@ export function ApprovalWorkflowTab({ meta }) {
                 <th className="text-left px-4 py-2 font-semibold">Region (ADR)</th>
                 <th className="text-left px-4 py-2 font-semibold">Sub-regions</th>
                 <th className="text-left px-4 py-2 font-semibold">Business Head</th>
-                <th className="text-left px-4 py-2 font-semibold">Countries</th>
+                <th className="text-left px-4 py-2 font-semibold">Status</th>
                 <th className="px-4 py-2"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {wf.regions.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-5 text-center text-slate-500">No regions yet. Add the first region below.</td></tr>
+                <tr><td colSpan={5} className="px-4 py-5 text-center text-slate-500">No regions yet. Add the first region above.</td></tr>
               )}
               {wf.regions.map((r) => {
                 const d = { ...regionFields(r), ...(regionDrafts[r.id] || {}) }
@@ -401,7 +451,7 @@ export function ApprovalWorkflowTab({ meta }) {
                     <td className="px-4 py-2"><input aria-label={`Region name ${r.name}`} className={inputCls} value={d.name} onChange={(e) => draftRegion(r.id, { name: e.target.value })} /></td>
                     <td className="px-4 py-2"><input aria-label={`Sub-regions of ${r.name}`} className={inputCls} value={d.sub_regions} onChange={(e) => draftRegion(r.id, { sub_regions: e.target.value })} /></td>
                     <td className="px-4 py-2">
-                      <select aria-label={`Business Head for ${r.name}`} className={inputCls} value={d.business_head_user_id ?? ''}
+                      <select aria-label={`Business Head for ${r.name}`} className={`${inputCls} ${d.business_head_user_id ? '' : 'border-rose-200 bg-rose-50 text-rose-800'}`} value={d.business_head_user_id ?? ''}
                         onChange={(e) => draftRegion(r.id, { business_head_user_id: e.target.value ? Number(e.target.value) : null })}>
                         <option value="">Not assigned</option>
                         {businessHeads.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
@@ -411,9 +461,9 @@ export function ApprovalWorkflowTab({ meta }) {
                       </select>
                     </td>
                     <td className="px-4 py-2">
-                      <select multiple aria-label={`Countries in ${r.name}`} className={`${inputCls} h-20`} value={d.country_ids.map(String)}
-                        onChange={(e) => draftRegion(r.id, { country_ids: [...e.target.selectedOptions].map((o) => Number(o.value)) })}>
-                        {meta.countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      <select aria-label={`Status of ${r.name}`} className={inputCls} value={d.status} onChange={(e) => draftRegion(r.id, { status: e.target.value })}>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
                       </select>
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap text-right">
@@ -428,19 +478,8 @@ export function ApprovalWorkflowTab({ meta }) {
             </tbody>
           </table>
         </div>
-        <form onSubmit={addRegion} className="flex flex-wrap items-end gap-3 px-5 py-4 border-t border-slate-100" aria-label="Add region">
-          <label className="text-[12px] font-medium text-slate-600">Region name
-            <input className={`${inputCls} w-48`} value={newRegion.name} onChange={(e) => setNewRegion({ ...newRegion, name: e.target.value })} />
-          </label>
-          <label className="text-[12px] font-medium text-slate-600">Sub-regions
-            <input className={`${inputCls} w-64`} value={newRegion.sub_regions} onChange={(e) => setNewRegion({ ...newRegion, sub_regions: e.target.value })} />
-          </label>
-          <button type="submit" className={secondaryBtn} disabled={saving || !newRegion.name.trim()}>
-            <Plus className="w-4 h-4" aria-hidden="true" /> Add region
-          </button>
-        </form>
-        <p className="px-5 pb-4 text-[12px] text-slate-500">
-          A proposal’s region is the region of its primary country. Only users with the Business Head role can be selected.
+        <p className="px-5 py-4 border-t border-slate-100 text-[12px] text-slate-500">
+          A proposal goes to the Business Head of the Region (ADR) chosen on Import from HubSpot, so use the same region names here. Only users with the Business Head role can be selected. An inactive region cannot be given to users.
         </p>
       </div>
     </section>

@@ -40,23 +40,23 @@ export function ProposalSaveModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-proposal-title"
     >
       <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="bg-[#0B1528] text-white px-5 py-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div className="bg-white text-slate-900 px-5 py-4 flex items-center justify-between border-b border-slate-200 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-orange-400">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-primary-600">
               <Database className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 id="save-proposal-title" className="text-[16px] font-bold text-white tracking-wide">
+              <h2 id="save-proposal-title" className="text-[16px] font-bold text-slate-900 tracking-wide">
                 Save Proposal
               </h2>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[11px] text-slate-500">
                 Review and save client details, country scopes, and line items.
               </p>
             </div>
@@ -64,7 +64,7 @@ export function ProposalSaveModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1 rounded-lg text-slate-500 hover:text-primary-600 hover:bg-slate-100"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -75,7 +75,7 @@ export function ProposalSaveModal({
         <div className="p-5 flex-1 overflow-y-auto space-y-3">
           <div className="flex items-center justify-between text-[12px]">
             <span className="font-bold text-slate-800 flex items-center gap-1.5">
-              <Code2 className="w-4 h-4 text-orange-600" aria-hidden="true" />
+              <Code2 className="w-4 h-4 text-primary-600" aria-hidden="true" />
               <span>Proposal Payload ({serializedData?.proposal?.code})</span>
             </span>
             <div className="flex items-center gap-2">
@@ -107,7 +107,7 @@ export function ProposalSaveModal({
             </div>
           </div>
 
-          <pre className="p-3 bg-slate-900 text-slate-200 rounded-lg text-[10px] font-mono overflow-x-auto max-h-72 border border-slate-800">
+          <pre className="p-3 bg-slate-100 text-slate-800 rounded-lg text-[10px] font-mono overflow-x-auto max-h-72 border border-slate-200">
             {jsonString}
           </pre>
         </div>
@@ -131,7 +131,7 @@ export function ProposalSaveModal({
               type="button"
               onClick={onConfirmSave}
               disabled={isSaving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors disabled:opacity-50"
             >
               {isSaving ? (
                 <>

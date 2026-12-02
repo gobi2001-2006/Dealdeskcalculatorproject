@@ -153,7 +153,7 @@ export function ProductSelectionPanel({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search products or codes..."
-                className="w-full pl-9 pr-3 py-1.5 text-[13px] bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-800 placeholder:text-slate-400 shadow-2xs"
+                className="w-full pl-9 pr-3 py-1.5 text-[13px] bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-slate-800 placeholder:text-slate-400 shadow-2xs"
                 aria-label="Search products or codes"
               />
             </div>
@@ -191,7 +191,7 @@ export function ProductSelectionPanel({
                     {matchCount} {matchCount === 1 ? 'item' : 'items'}
                   </span>
                   {selectedInFamily > 0 && (
-                    <span className="text-[10px] font-mono font-medium text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] font-mono font-medium text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full">
                       {selectedInFamily} picked
                     </span>
                   )}
@@ -249,7 +249,7 @@ export function ProductSelectionPanel({
                               onClick={() => onToggleProduct(prod.id)}
                               className={`transition-colors cursor-pointer select-none ${
                                 isSelected
-                                  ? 'bg-orange-50/50 hover:bg-orange-50'
+                                  ? 'bg-primary-50/50 hover:bg-primary-50'
                                   : 'hover:bg-slate-50/80'
                               }`}
                             >
@@ -262,7 +262,7 @@ export function ProductSelectionPanel({
                                   type="checkbox"
                                   checked={isSelected}
                                   onChange={() => onToggleProduct(prod.id)}
-                                  className="w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500 cursor-pointer"
+                                  className="w-4 h-4 text-primary-600 rounded border-slate-300 focus:ring-primary-500 cursor-pointer"
                                   aria-label={`Select ${prod.solution}`}
                                 />
                               </td>

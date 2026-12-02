@@ -43,7 +43,7 @@ export function EmailNotificationsTab({ meta }) {
                 setSub(t.key)
                 if (t.key === 'log') refreshLog()
               }}
-              className={`px-4 py-2.5 text-[15px] font-medium -mb-px border-b-2 ${sub === t.key ? 'border-emerald-600 text-emerald-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
+              className={`px-4 py-2.5 text-[15px] font-medium -mb-px border-b-2 ${sub === t.key ? 'border-secondary text-primary-600 font-bold' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
             >
               {t.label}
               {count !== null && count !== undefined && <span className="ml-2 text-[12px] font-mono text-slate-500">{count}</span>}
@@ -112,7 +112,7 @@ function RulesPanel({ rules, setRules, meta, setMessage, onSent }) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rules.map((r) => (
-              <tr key={r.event_code} className={selected === r.event_code ? 'bg-emerald-50/60' : ''}>
+              <tr key={r.event_code} className={selected === r.event_code ? 'bg-secondary-light/50' : ''}>
                 <td className="px-4 py-2.5">
                   <button
                     type="button"
@@ -121,7 +121,7 @@ function RulesPanel({ rules, setRules, meta, setMessage, onSent }) {
                     aria-label={`Enable ${r.label}`}
                     disabled={busy === r.event_code}
                     onClick={() => patch(r, { is_enabled: !r.is_enabled })}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full ${r.is_enabled ? 'bg-emerald-700' : 'bg-slate-300'}`}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full ${r.is_enabled ? 'bg-primary-600' : 'bg-slate-300'}`}
                   >
                     <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${r.is_enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
                   </button>
@@ -136,7 +136,7 @@ function RulesPanel({ rules, setRules, meta, setMessage, onSent }) {
                   <td key={role} className="px-2 py-2.5 text-center">
                     <input
                       type="checkbox"
-                      className="w-5 h-5 accent-emerald-600"
+                      className="w-5 h-5 accent-primary-600"
                       aria-label={`${r.label}: send to ${meta.recipient_labels?.[role] || role}`}
                       checked={r.recipient_roles.includes(role)}
                       disabled={busy === r.event_code}
@@ -270,7 +270,7 @@ function TemplateEditor({ rule, meta, setRules, setMessage, onSent }) {
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Body</div>
           <div className="flex flex-wrap gap-1.5 mb-2" aria-label="Merge fields">
             {meta.merge_fields.map((f) => (
-              <button key={f} type="button" onClick={() => insertField(f)} className="px-2 py-0.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 text-[12px] font-mono hover:bg-emerald-100">
+              <button key={f} type="button" onClick={() => insertField(f)} className="px-2 py-0.5 rounded-md border border-primary-200 bg-primary-50 text-primary-600 text-[12px] font-mono hover:bg-emerald-100">
                 {`{{${f}}}`}
               </button>
             ))}
@@ -341,7 +341,7 @@ function LogPanel({ log, rules }) {
   const labels = Object.fromEntries(rules.map((r) => [r.event_code, r.label]))
   const rows = (log || []).filter((e) => !event || e.event_code === event)
   return (
-    <div className={cardCls}>
+    <div className={`${cardCls} overflow-hidden`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-slate-100">
         <p className="text-[13px] text-slate-500">Simulated outbox: emails are recorded here and are not delivered until a mail relay is configured.</p>
         <select aria-label="Filter by event" className={`${inputCls} w-64`} value={event} onChange={(e) => setEvent(e.target.value)}>
@@ -349,9 +349,9 @@ function LogPanel({ log, rules }) {
           {rules.map((r) => <option key={r.event_code} value={r.event_code}>{r.label}</option>)}
         </select>
       </div>
-      <div className="overflow-x-auto">
+      <div className="max-h-[55vh] overflow-auto" data-testid="email-log-scroll">
         <table className="w-full text-[13px]" aria-label="Email log">
-          <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+          <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 shadow-2xs">
             <tr>
               <th className="text-left px-4 py-2 font-semibold">Created</th>
               <th className="text-left px-4 py-2 font-semibold">Event</th>

@@ -11,8 +11,8 @@ export function ProductTypeBadge({ type }) {
       label: 'AI Agent Module',
     },
     'Partner Integrated': {
-      dotBg: 'bg-orange-600',
-      pillBg: 'bg-orange-50 text-orange-700 border-orange-200',
+      dotBg: 'bg-primary-600',
+      pillBg: 'bg-primary-50 text-primary-700 border-primary-200',
       label: 'Partner Integrated',
     },
   }

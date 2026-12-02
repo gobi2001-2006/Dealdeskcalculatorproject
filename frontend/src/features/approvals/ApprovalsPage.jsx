@@ -85,7 +85,7 @@ function InboxRow({ item, active, onSelect }) {
         onClick={() => onSelect(item.proposal_id)}
         aria-current={active ? 'true' : undefined}
         className={`w-full text-left px-4 py-3 border-b border-slate-100 transition-colors ${
-          active ? 'bg-emerald-50/70 border-l-4 border-l-emerald-600' : 'hover:bg-slate-50 border-l-4 border-l-transparent'
+          active ? 'bg-secondary-light/50 border-l-4 border-l-secondary' : 'hover:bg-slate-50 border-l-4 border-l-transparent'
         }`}
       >
         <div className="flex items-start justify-between gap-2">
@@ -205,7 +205,7 @@ function Detail({ item, onDecided }) {
         <div className="flex items-center gap-2">
           <StatusPill item={item} />
           <Link to={`/proposals/review?proposalId=${pid}`}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-medium text-slate-800 hover:bg-slate-50">
+            className="inline-flex items-center gap-1 rounded-full border border-primary-600 bg-white px-3 py-1.5 text-[13px] font-medium text-primary-600  hover:border-primary-400 hover:text-primary-400">
             Open proposal <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         </div>
@@ -256,7 +256,7 @@ function Detail({ item, onDecided }) {
                   const note = a.after?.notes || a.after?.rejection_notes || a.after?.reason
                   return (
                     <li key={a.id} className="relative">
-                      <span className="absolute -left-[23px] top-1 w-3 h-3 rounded-full border-2 border-emerald-600 bg-white" aria-hidden="true" />
+                      <span className="absolute -left-[23px] top-1 w-3 h-3 rounded-full border-2 border-primary-600 bg-white" aria-hidden="true" />
                       <div className="text-[14px] font-semibold text-slate-900">{a.title}</div>
                       <div className="font-mono text-[12px] text-slate-500">{formatDate(a.occurred_at)} · {a.actor_name}</div>
                       {note && <blockquote className="mt-1 rounded-lg bg-slate-50 px-3 py-2 text-[13px] italic text-slate-700">“{note}”</blockquote>}
@@ -309,10 +309,10 @@ export function ApprovalsPage() {
   const setParam = (next) => setParams({ tab: tabKey, ...(selectedId ? { proposalId: selectedId } : {}), ...next })
 
   return (
-    <div className="h-screen overflow-hidden bg-slate-100 flex flex-col text-slate-800 font-sans">
-      <CatalogueTopNav activeSection="approvals" />
+    <div className="h-screen overflow-hidden bg-white flex flex-col text-slate-800 font-sans">
+      <CatalogueTopNav activeSection="approvals" awaitingMe={inbox?.counts?.awaiting_me} />
       <div className="shrink-0 bg-white border-b border-slate-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-[13px] font-semibold text-emerald-800">
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3.5 py-1.5 text-[13px] font-semibold text-primary-600">
           <ShieldCheck className="w-4 h-4" aria-hidden="true" /> Approval Inbox
         </span>
         <span className="text-[12px] text-slate-500">Decisions follow the approval workflow configured by the Admin.</span>
@@ -325,7 +325,7 @@ export function ApprovalsPage() {
               <button key={t.key} type="button" role="tab" aria-selected={t.key === tabKey}
                 onClick={() => setParam({ tab: t.key })}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium ${
-                  t.key === tabKey ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-slate-600 hover:bg-slate-100'}`}>
+                  t.key === tabKey ? 'bg-primary-600 text-white font-bold' : 'text-slate-600 hover:bg-slate-100'}`}>
                 {t.label}
                 <span className="rounded-full bg-slate-100 px-1.5 text-[11px] font-mono text-slate-600">{inbox?.counts?.[t.key] ?? '–'}</span>
               </button>

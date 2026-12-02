@@ -266,7 +266,7 @@ export function RateCardMasterPanels({
       {/* Top Header */}
       <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
         <div className="flex items-center gap-2">
-          <Tag className="w-4 h-4 text-orange-600" aria-hidden="true" />
+          <Tag className="w-4 h-4 text-primary-600" aria-hidden="true" />
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
             MASTER DATA PANELS
           </h2>
@@ -372,7 +372,7 @@ export function RateCardMasterPanels({
               <button
                 type="button"
                 onClick={onOpenAddCountry}
-                className="w-full py-1.5 text-xs font-semibold rounded border border-dashed border-slate-300 hover:border-orange-500 hover:text-orange-600 text-slate-600 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                className="w-full py-1.5 text-xs font-semibold rounded border border-dashed border-slate-300 hover:border-primary-500 hover:text-primary-600 text-slate-600 flex items-center justify-center gap-1 transition-colors cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 <span>Add Country</span>
@@ -432,7 +432,7 @@ export function RateCardMasterPanels({
                         <button
                           type="button"
                           onClick={() => saveEditTier(t.id)}
-                          className="px-2 py-0.5 text-[10px] rounded bg-orange-600 text-white font-semibold cursor-pointer"
+                          className="px-2 py-0.5 text-[10px] rounded-full bg-primary-600 text-white font-bold cursor-pointer"
                         >
                           Save
                         </button>
@@ -477,11 +477,11 @@ export function RateCardMasterPanels({
               {isAddingTier ? (
                 <form
                   onSubmit={handleAddTierSubmit}
-                  className="p-2.5 rounded-lg bg-orange-50/50 border border-orange-200 text-xs space-y-2"
+                  className="p-2.5 rounded-lg bg-primary-50/50 border border-primary-200 text-xs space-y-2"
                 >
                   <div className="font-semibold text-slate-800 text-[10px] flex items-center justify-between">
                     <span>Add New Pricing Tier</span>
-                    <span className="font-mono text-[10px] text-orange-600 bg-orange-100/60 px-1.5 py-0.2 rounded font-bold">
+                    <span className="font-mono text-[10px] text-primary-600 bg-primary-100/60 px-1.5 py-0.2 rounded font-bold">
                       Tier {pricingTiers.length + 1}
                     </span>
                   </div>
@@ -502,7 +502,7 @@ export function RateCardMasterPanels({
                         setNewTierName(e.target.value)
                         if (addTierError) setAddTierError('')
                       }}
-                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white"
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white"
                       autoFocus
                     />
                   </div>
@@ -520,7 +520,7 @@ export function RateCardMasterPanels({
                       placeholder="e.g. For global multi-region deployments"
                       value={newTierDesc}
                       onChange={(e) => setNewTierDesc(e.target.value)}
-                      className="w-full px-2 py-1 text-[10px] border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white resize-none"
+                      className="w-full px-2 py-1 text-[10px] border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white resize-none"
                     />
                   </div>
 
@@ -548,7 +548,7 @@ export function RateCardMasterPanels({
                     </button>
                     <button
                       type="submit"
-                      className="px-2.5 py-1 text-[10px] rounded bg-orange-600 hover:bg-orange-700 text-white font-semibold cursor-pointer shadow-2xs"
+                      className="px-2.5 py-1 text-[10px] rounded-full bg-primary-600 hover:bg-primary-400 text-white font-bold cursor-pointer shadow-2xs"
                     >
                       Save Tier
                     </button>
@@ -561,7 +561,7 @@ export function RateCardMasterPanels({
                     setIsAddingTier(true)
                     setAddTierError('')
                   }}
-                  className="w-full py-1.5 text-xs font-semibold rounded border border-dashed border-slate-300 hover:border-orange-500 hover:text-orange-600 text-slate-600 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                  className="w-full py-1.5 text-xs font-semibold rounded border border-dashed border-slate-300 hover:border-primary-500 hover:text-primary-600 text-slate-600 flex items-center justify-center gap-1 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Add Tier</span>
@@ -615,11 +615,11 @@ export function RateCardMasterPanels({
               {isAddingDeployment ? (
                 <form
                   onSubmit={handleAddDeploymentSubmit}
-                  className="p-2.5 rounded-lg bg-orange-50/50 border border-orange-200 text-xs space-y-2 animate-fade-in"
+                  className="p-2.5 rounded-lg bg-primary-50/50 border border-primary-200 text-xs space-y-2 animate-fade-in"
                 >
                   <div className="font-semibold text-slate-800 text-[10px] flex items-center justify-between">
                     <span>Add Deployment Model</span>
-                    <span className="font-mono text-[10px] text-orange-600 bg-orange-100/60 px-1.5 py-0.2 rounded font-bold">
+                    <span className="font-mono text-[10px] text-primary-600 bg-primary-100/60 px-1.5 py-0.2 rounded font-bold">
                       Model {deploymentModels.length + 1}
                     </span>
                   </div>
@@ -640,7 +640,7 @@ export function RateCardMasterPanels({
                         setNewDeploymentName(e.target.value)
                         if (addDeploymentError) setAddDeploymentError('')
                       }}
-                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white"
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white"
                       autoFocus
                     />
                   </div>
@@ -658,7 +658,7 @@ export function RateCardMasterPanels({
                       placeholder="e.g. Customer-isolated hybrid architecture with local gateway"
                       value={newDeploymentDesc}
                       onChange={(e) => setNewDeploymentDesc(e.target.value)}
-                      className="w-full px-2 py-1 text-[10px] border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white resize-none"
+                      className="w-full px-2 py-1 text-[10px] border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white resize-none"
                     />
                   </div>
 
@@ -686,7 +686,7 @@ export function RateCardMasterPanels({
                     </button>
                     <button
                       type="submit"
-                      className="px-2.5 py-1 text-[10px] rounded bg-orange-600 hover:bg-orange-700 text-white font-semibold cursor-pointer shadow-2xs"
+                      className="px-2.5 py-1 text-[10px] rounded-full bg-primary-600 hover:bg-primary-400 text-white font-bold cursor-pointer shadow-2xs"
                     >
                       Save Model
                     </button>
@@ -699,9 +699,9 @@ export function RateCardMasterPanels({
                     setIsAddingDeployment(true)
                     setAddDeploymentError('')
                   }}
-                  className="w-full py-2 text-xs font-semibold rounded-lg border border-dashed border-orange-300 bg-orange-50/40 hover:bg-orange-50/80 hover:border-orange-500 text-orange-700 hover:text-orange-800 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                  className="w-full py-2 text-xs font-semibold rounded-lg border border-dashed border-primary-300 bg-primary-50/40 hover:bg-primary-50/80 hover:border-primary-500 text-primary-700 hover:text-primary-800 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                 >
-                  <Plus className="w-3.5 h-3.5 text-orange-600" aria-hidden="true" />
+                  <Plus className="w-3.5 h-3.5 text-primary-600" aria-hidden="true" />
                   <span>Add Model</span>
                 </button>
               )}
@@ -758,11 +758,11 @@ export function RateCardMasterPanels({
               {isAddingPricingModel ? (
                 <form
                   onSubmit={handleAddPricingModelSubmit}
-                  className="p-2.5 rounded-lg bg-orange-50/50 border border-orange-200 text-xs space-y-2 animate-fade-in"
+                  className="p-2.5 rounded-lg bg-primary-50/50 border border-primary-200 text-xs space-y-2 animate-fade-in"
                 >
                   <div className="font-semibold text-slate-800 text-[10px] flex items-center justify-between">
                     <span>Add Pricing Model</span>
-                    <span className="font-mono text-[10px] text-orange-600 bg-orange-100/60 px-1.5 py-0.2 rounded font-bold">
+                    <span className="font-mono text-[10px] text-primary-600 bg-primary-100/60 px-1.5 py-0.2 rounded font-bold">
                       Model {pricingModels.length + 1}
                     </span>
                   </div>
@@ -783,7 +783,7 @@ export function RateCardMasterPanels({
                         setNewPricingModelName(e.target.value)
                         if (addPricingModelError) setAddPricingModelError('')
                       }}
-                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white"
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white"
                       autoFocus
                     />
                   </div>
@@ -801,7 +801,7 @@ export function RateCardMasterPanels({
                       placeholder="e.g. USAGE or TIERED"
                       value={newPricingModelCode}
                       onChange={(e) => setNewPricingModelCode(e.target.value)}
-                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white uppercase font-mono"
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white uppercase font-mono"
                     />
                   </div>
 
@@ -818,7 +818,7 @@ export function RateCardMasterPanels({
                       placeholder="e.g. Metered pricing model based on monthly API event volume"
                       value={newPricingModelDesc}
                       onChange={(e) => setNewPricingModelDesc(e.target.value)}
-                      className="w-full px-2 py-1 text-[10px] border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white resize-none"
+                      className="w-full px-2 py-1 text-[10px] border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white resize-none"
                     />
                   </div>
 
@@ -847,7 +847,7 @@ export function RateCardMasterPanels({
                     </button>
                     <button
                       type="submit"
-                      className="px-2.5 py-1 text-[10px] rounded bg-orange-600 hover:bg-orange-700 text-white font-semibold cursor-pointer shadow-2xs"
+                      className="px-2.5 py-1 text-[10px] rounded-full bg-primary-600 hover:bg-primary-400 text-white font-bold cursor-pointer shadow-2xs"
                     >
                       Save Model
                     </button>
@@ -860,9 +860,9 @@ export function RateCardMasterPanels({
                     setIsAddingPricingModel(true)
                     setAddPricingModelError('')
                   }}
-                  className="w-full py-2 text-xs font-semibold rounded-lg border border-dashed border-orange-300 bg-orange-50/40 hover:bg-orange-50/80 hover:border-orange-500 text-orange-700 hover:text-orange-800 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                  className="w-full py-2 text-xs font-semibold rounded-lg border border-dashed border-primary-300 bg-primary-50/40 hover:bg-primary-50/80 hover:border-primary-500 text-primary-700 hover:text-primary-800 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                 >
-                  <Plus className="w-3.5 h-3.5 text-orange-600" aria-hidden="true" />
+                  <Plus className="w-3.5 h-3.5 text-primary-600" aria-hidden="true" />
                   <span>Add Model</span>
                 </button>
               )}
@@ -973,7 +973,7 @@ export function RateCardMasterPanels({
               <button
                 type="button"
                 onClick={onOpenAddHourlyRate}
-                className="w-full py-1.5 text-xs font-semibold rounded border border-dashed border-slate-300 hover:border-orange-500 hover:text-orange-600 text-slate-600 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                className="w-full py-1.5 text-xs font-semibold rounded border border-dashed border-slate-300 hover:border-primary-500 hover:text-primary-600 text-slate-600 flex items-center justify-center gap-1 transition-colors cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 <span>Add Service Rate</span>
@@ -1035,7 +1035,7 @@ export function RateCardMasterPanels({
               <button
                 type="button"
                 onClick={onOpenAddFxRate}
-                className="w-full py-1.5 text-xs font-semibold rounded border border-dashed border-slate-300 hover:border-orange-500 hover:text-orange-600 text-slate-600 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                className="w-full py-1.5 text-xs font-semibold rounded border border-dashed border-slate-300 hover:border-primary-500 hover:text-primary-600 text-slate-600 flex items-center justify-center gap-1 transition-colors cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 <span>Add FX Rate</span>

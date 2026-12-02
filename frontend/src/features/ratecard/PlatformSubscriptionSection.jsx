@@ -27,7 +27,7 @@ export function PlatformSubscriptionSection({
       {/* Top Banner */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-9 h-9 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center shrink-0 mt-0.5">
             <Layers className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
@@ -75,7 +75,7 @@ export function PlatformSubscriptionSection({
         </div>
         <div className="flex items-center gap-1.5">
           <span className="text-[10px] uppercase font-bold text-slate-400">Unit of Measure:</span>
-          <span className="px-2.5 py-0.5 rounded bg-orange-50 border border-orange-200 font-semibold text-orange-800 text-[10px]">
+          <span className="px-2.5 py-0.5 rounded bg-primary-50 border border-primary-200 font-semibold text-primary-800 text-[10px]">
             Set per rate row (shown in each row)
           </span>
         </div>

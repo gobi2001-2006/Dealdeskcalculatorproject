@@ -56,14 +56,13 @@ CURRENCY_SYMBOLS: Dict[str, str] = {
     "BHD": "BHD ",
 }
 
-# Adrenalin Brand Colors
-COLOR_PRIMARY_NAVY = "0B1528"
-COLOR_PRIMARY_ORANGE = "EA580C"
-COLOR_LIGHT_BG = "F8FAFC"
-COLOR_ALT_ROW = "F1F5F9"
-COLOR_BORDER = "CBD5E1"
-COLOR_TEXT_DARK = "0F172A"
-COLOR_TEXT_MUTED = "475569"
+# Adrenalin Max 2.0 style guide colours
+COLOR_PRIMARY_BLUE = "2C6691"
+COLOR_LIGHT_BG = "F6F9FC"
+COLOR_ALT_ROW = "EFF3F8"
+COLOR_BORDER = "D5D5DD"
+COLOR_TEXT_DARK = "38385C"
+COLOR_TEXT_MUTED = "565674"
 
 
 class ProposalExportError(Exception):
@@ -922,9 +921,9 @@ def _add_styled_row(
         _set_cell_padding(cell, top=140 if (is_header or is_fcv) else 100, bottom=140 if (is_header or is_fcv) else 100)
 
         if is_header:
-            _set_cell_background(cell, COLOR_PRIMARY_NAVY)
+            _set_cell_background(cell, COLOR_PRIMARY_BLUE)
         elif is_fcv:
-            _set_cell_background(cell, "FFF7ED")  # Subtle orange highlight for FCV row
+            _set_cell_background(cell, "E8ECBC")  # Light green highlight for FCV row
         elif is_total:
             _set_cell_background(cell, COLOR_ALT_ROW)
 
@@ -941,15 +940,15 @@ def _add_styled_row(
             run.font.size = Pt(9.5)
         elif is_fcv:
             run.font.bold = True
-            run.font.color.rgb = RGBColor(194, 65, 12) if idx == len(texts) - 1 else RGBColor(11, 21, 40)
+            run.font.color.rgb = RGBColor(44, 102, 145) if idx == len(texts) - 1 else RGBColor(44, 102, 145)
             run.font.size = Pt(10.5)
         elif is_total:
             run.font.bold = True
-            run.font.color.rgb = RGBColor(11, 21, 40)
+            run.font.color.rgb = RGBColor(44, 102, 145)
             run.font.size = Pt(9.5)
         else:
             run.font.size = Pt(9)
-            run.font.color.rgb = RGBColor(15, 23, 42)
+            run.font.color.rgb = RGBColor(56, 56, 92)
 
 
 def _replace_placeholder_in_paragraph_el(p_el, old_str: str, new_str: str):
@@ -1073,25 +1072,25 @@ def _populate_proposal_content_sections(
             if isinstance(exec_c, dict):
                 intro = exec_c.get("customer_introduction")
                 if intro:
-                    curr_p = insert_after(curr_p, intro, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                    curr_p = insert_after(curr_p, intro, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
                 p_obj = find_p(f"{customer_name}’S Objectives:") or find_p("Objectives:") or curr_p
                 curr_p = p_obj
                 obj = exec_c.get("customer_objectives")
                 if obj:
-                    curr_p = insert_after(curr_p, obj, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                    curr_p = insert_after(curr_p, obj, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
                 val_prop = exec_c.get("value_proposition")
                 if val_prop:
-                    curr_p = insert_after(curr_p, "Value Proposition & Strategic Alignment", bold=True, font_size=11.0, color_rgb=RGBColor(11, 21, 40))
-                    curr_p = insert_after(curr_p, val_prop, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                    curr_p = insert_after(curr_p, "Value Proposition & Strategic Alignment", bold=True, font_size=11.0, color_rgb=RGBColor(44, 102, 145))
+                    curr_p = insert_after(curr_p, val_prop, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
                 conc = exec_c.get("conclusion")
                 if conc:
-                    curr_p = insert_after(curr_p, "Executive Conclusion", bold=True, font_size=11.0, color_rgb=RGBColor(11, 21, 40))
-                    curr_p = insert_after(curr_p, conc, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                    curr_p = insert_after(curr_p, "Executive Conclusion", bold=True, font_size=11.0, color_rgb=RGBColor(44, 102, 145))
+                    curr_p = insert_after(curr_p, conc, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
             elif isinstance(exec_c, str) and exec_c.strip():
-                insert_after(curr_p, exec_c.strip(), font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                insert_after(curr_p, exec_c.strip(), font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
     # 2. Scope of Work
     sow_c = sections.get("scope_of_work")
@@ -1101,18 +1100,18 @@ def _populate_proposal_content_sections(
             if lic:
                 p_lic = find_p("License Scope considered in this proposal:")
                 if p_lic:
-                    insert_after(p_lic, lic, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                    insert_after(p_lic, lic, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
             plan = sow_c.get("implementation_plan")
             p_plan = find_p("Implementation Scope considered in this proposal")
             if p_plan:
                 curr_p = p_plan
                 if plan:
-                    curr_p = insert_after(curr_p, plan, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                    curr_p = insert_after(curr_p, plan, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
                 appr = sow_c.get("implementation_approach")
                 if appr:
-                    curr_p = insert_after(curr_p, "Implementation Approach & Governance:", bold=True, font_size=10.0, color_rgb=RGBColor(11, 21, 40))
-                    curr_p = insert_after(curr_p, appr, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                    curr_p = insert_after(curr_p, "Implementation Approach & Governance:", bold=True, font_size=10.0, color_rgb=RGBColor(44, 102, 145))
+                    curr_p = insert_after(curr_p, appr, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
             # In Scope Table (Table 3)
             in_scope_text = sow_c.get("in_scope")
@@ -1144,7 +1143,7 @@ def _populate_proposal_content_sections(
         elif isinstance(sow_c, str) and sow_c.strip():
             p_lic = find_p("License Scope considered in this proposal:")
             if p_lic:
-                insert_after(p_lic, sow_c.strip(), font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                insert_after(p_lic, sow_c.strip(), font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
     # 3. Customization & Integration (Tables 5 and 6)
     ci_c = sections.get("customization_integration")
@@ -1171,9 +1170,9 @@ def _populate_proposal_content_sections(
                     r = t5.add_row()
                     if len(r.cells) >= 5:
                         r.cells[0].text = str(idx)
-                        r.cells[1].text = item.get("system") or "Core HCM"
-                        r.cells[2].text = item.get("module") or "General"
-                        r.cells[3].text = item.get("title") or "Custom Workflow"
+                        r.cells[1].text = item.get("system") or "—"
+                        r.cells[2].text = item.get("module") or "—"
+                        r.cells[3].text = item.get("title") or "—"
                         charge_str = "Chargeable" if item.get("chargeable") else "Non-Chargeable"
                         effort = item.get("effort_days") or 0
                         desc = item.get("description") or ""
@@ -1198,9 +1197,9 @@ def _populate_proposal_content_sections(
                     r = t6.add_row()
                     if len(r.cells) >= 5:
                         r.cells[0].text = str(idx)
-                        r.cells[1].text = item.get("system") or "External System"
-                        r.cells[2].text = item.get("module") or "API Connector"
-                        r.cells[3].text = item.get("title") or "System Integration"
+                        r.cells[1].text = item.get("system") or "—"
+                        r.cells[2].text = item.get("module") or "—"
+                        r.cells[3].text = item.get("title") or "—"
                         charge_str = "Chargeable" if item.get("chargeable") else "Non-Chargeable"
                         effort = item.get("effort_days") or 0
                         desc = item.get("description") or ""
@@ -1213,7 +1212,7 @@ def _populate_proposal_content_sections(
         if comm_tc:
             p_comm_tc = find_p("T&C for above Commercials:")
             if p_comm_tc:
-                insert_after(p_comm_tc, comm_tc, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                insert_after(p_comm_tc, comm_tc, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
         # Change Request Rates (Table 7)
         cr_rates = tc_c.get("change_request_rates") or []
@@ -1261,7 +1260,7 @@ def _populate_proposal_content_sections(
                     )
             pay_text = tc_c.get("payment_terms_text")
             if pay_text:
-                insert_after(p_pay, pay_text, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                insert_after(p_pay, pay_text, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
         # Proposal Validity & Terms of Proposal
         p_prop = find_p("Terms of Proposal")
@@ -1273,11 +1272,11 @@ def _populate_proposal_content_sections(
                 f"Proposal Validity: This commercial proposal and associated software licensing terms are valid for {val_days} calendar days from the date of issuance.",
                 bold=True,
                 font_size=9.5,
-                color_rgb=RGBColor(180, 83, 9),
+                color_rgb=RGBColor(143, 58, 18),
             )
             terms_txt = tc_c.get("terms_of_proposal")
             if terms_txt:
-                insert_after(curr_p, terms_txt, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                insert_after(curr_p, terms_txt, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
     # 5. Fitment Document (Annexure 1)
     fit_c = sections.get("fitment_document")
@@ -1287,28 +1286,28 @@ def _populate_proposal_content_sections(
         if fit_c and isinstance(fit_c, dict):
             fit_text = fit_c.get("fitment_text")
             if fit_text:
-                curr_p = insert_after(curr_p, fit_text, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                curr_p = insert_after(curr_p, fit_text, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
             reqs = fit_c.get("customer_requirements")
             if reqs:
-                curr_p = insert_after(curr_p, "Customer Specific Requirements Evaluation:", bold=True, font_size=10.0, color_rgb=RGBColor(11, 21, 40))
-                curr_p = insert_after(curr_p, reqs, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                curr_p = insert_after(curr_p, "Customer Specific Requirements Evaluation:", bold=True, font_size=10.0, color_rgb=RGBColor(44, 102, 145))
+                curr_p = insert_after(curr_p, reqs, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
             sol = fit_c.get("solution_fitment")
             if sol:
-                curr_p = insert_after(curr_p, "Adrenalin Solution Fitment & Gap Analysis:", bold=True, font_size=10.0, color_rgb=RGBColor(11, 21, 40))
-                curr_p = insert_after(curr_p, sol, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                curr_p = insert_after(curr_p, "Adrenalin Solution Fitment & Gap Analysis:", bold=True, font_size=10.0, color_rgb=RGBColor(44, 102, 145))
+                curr_p = insert_after(curr_p, sol, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
             rem = fit_c.get("remarks")
             if rem:
-                curr_p = insert_after(curr_p, "Fitment Remarks & Technical Assumptions:", bold=True, font_size=10.0, color_rgb=RGBColor(11, 21, 40))
-                curr_p = insert_after(curr_p, rem, font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+                curr_p = insert_after(curr_p, "Fitment Remarks & Technical Assumptions:", bold=True, font_size=10.0, color_rgb=RGBColor(44, 102, 145))
+                curr_p = insert_after(curr_p, rem, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
         elif isinstance(fit_c, str) and fit_c.strip():
-            curr_p = insert_after(curr_p, fit_c.strip(), font_size=9.5, color_rgb=RGBColor(51, 65, 85))
+            curr_p = insert_after(curr_p, fit_c.strip(), font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
         # Insert Attachments table if attachments exist
         if attachments:
-            curr_p = insert_after(curr_p, "Attached RFP Compliance & Technical Fitment Documentation:", bold=True, font_size=10.0, color_rgb=RGBColor(11, 21, 40))
+            curr_p = insert_after(curr_p, "Attached RFP Compliance & Technical Fitment Documentation:", bold=True, font_size=10.0, color_rgb=RGBColor(44, 102, 145))
             att_tbl = doc.add_table(rows=0, cols=4)
             att_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
             _set_table_borders(att_tbl)
@@ -1352,9 +1351,9 @@ def generate_proposal_docx(
             if "Company Name" in label:
                 row.cells[1].text = customer_name
             elif "Deployment Model" in label:
-                row.cells[1].text = ", ".join(data["deployments"]) or "Shared Cloud"
+                row.cells[1].text = ", ".join(data["deployments"]) or "—"
             elif "Territory" in label:
-                row.cells[1].text = ", ".join(data["countries"]) or "Standard Territory"
+                row.cells[1].text = ", ".join(data["countries"]) or "—"
             elif "Number of Active Employee Record Licenses" in label:
                 row.cells[1].text = f"{data['total_headcount']:,}" if data["total_headcount"] > 0 else "Per Schedule"
 
@@ -1406,12 +1405,12 @@ def generate_proposal_docx(
     # -------------------------------------------------------------------------
     insert_p(
         "Commercial Proposal Overview & Contract Parameters",
-        bold=True, space_before=6, space_after=4, font_size=12.5, color_rgb=RGBColor(234, 88, 12),
+        bold=True, space_before=6, space_after=4, font_size=12.5, color_rgb=RGBColor(44, 102, 145),
     )
     insert_p(
         f"Commercial summary prepared for {customer_name} (Ref: {data['proposal_code']}). All prices are retrieved "
         f"from approved calculation snapshot #{data['snapshot_id']}.",
-        space_after=6, font_size=9.0, color_rgb=RGBColor(71, 85, 105),
+        space_after=6, font_size=9.0, color_rgb=RGBColor(86, 86, 116),
     )
 
     info_tbl = insert_table(cols=4, col_widths=[1.6, 2.0, 1.6, 2.0])
@@ -1436,7 +1435,7 @@ def generate_proposal_docx(
         if is_multi_country:
             insert_p(
                 f"Country Scope: {c_name} ({n_curr})",
-                bold=True, space_before=6, space_after=3, font_size=11.5, color_rgb=RGBColor(11, 21, 40),
+                bold=True, space_before=6, space_after=3, font_size=11.5, color_rgb=RGBColor(44, 102, 145),
             )
 
         for prod in country_grp["products"]:
@@ -1453,7 +1452,7 @@ def generate_proposal_docx(
             if model_a_items:
                 insert_p(
                     f"Platform + Subscription — {prod['product_name']} ({n_curr})",
-                    bold=True, space_before=4, space_after=3, font_size=10.5, color_rgb=RGBColor(15, 23, 42),
+                    bold=True, space_before=4, space_after=3, font_size=10.5, color_rgb=RGBColor(56, 56, 92),
                 )
                 aligns_a = [
                     WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT,
@@ -1493,7 +1492,7 @@ def generate_proposal_docx(
             if model_b_items:
                 insert_p(
                     f"License Fee + AMC — {prod['product_name']} ({n_curr})",
-                    bold=True, space_before=4, space_after=3, font_size=10.5, color_rgb=RGBColor(15, 23, 42),
+                    bold=True, space_before=4, space_after=3, font_size=10.5, color_rgb=RGBColor(56, 56, 92),
                 )
                 aligns_b = [
                     WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
@@ -1536,7 +1535,7 @@ def generate_proposal_docx(
             if model_c_items:
                 insert_p(
                     f"Per Employee Per Month (PEPM) — {prod['product_name']} ({n_curr})",
-                    bold=True, space_before=4, space_after=3, font_size=10.5, color_rgb=RGBColor(15, 23, 42),
+                    bold=True, space_before=4, space_after=3, font_size=10.5, color_rgb=RGBColor(56, 56, 92),
                 )
                 aligns_c = [
                     WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT,
@@ -1574,7 +1573,7 @@ def generate_proposal_docx(
     if data["all_service_lines"]:
         insert_p(
             "Professional Services & Implementation Breakdown",
-            bold=True, space_before=6, space_after=3, font_size=11.0, color_rgb=RGBColor(11, 21, 40),
+            bold=True, space_before=6, space_after=3, font_size=11.0, color_rgb=RGBColor(44, 102, 145),
         )
         srv_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT]
         srv_tbl = insert_table(cols=4, col_widths=[3.2, 1.1, 1.5, 1.6])
@@ -1611,7 +1610,7 @@ def generate_proposal_docx(
     if has_any_discount:
         insert_p(
             "Approved Commercial Discounts Schedule",
-            bold=True, space_before=6, space_after=3, font_size=11.0, color_rgb=RGBColor(11, 21, 40),
+            bold=True, space_before=6, space_after=3, font_size=11.0, color_rgb=RGBColor(44, 102, 145),
         )
         disc_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT]
         disc_tbl = insert_table(cols=4, col_widths=[2.8, 1.6, 1.2, 1.8])
@@ -1673,12 +1672,12 @@ def generate_proposal_docx(
     if calc_details:
         insert_p(
             "Commercial Calculation Details",
-            bold=True, space_before=6, space_after=3, font_size=12.5, color_rgb=RGBColor(234, 88, 12),
+            bold=True, space_before=6, space_after=3, font_size=12.5, color_rgb=RGBColor(44, 102, 145),
         )
         insert_p(
             "Step-by-step calculation breakdown from the approved pricing snapshot, showing unit rates, "
             "contract duration, applicable discounts, and currency conversions prior to final rounding.",
-            space_after=5, font_size=9.0, color_rgb=RGBColor(71, 85, 105),
+            space_after=5, font_size=9.0, color_rgb=RGBColor(86, 86, 116),
         )
 
         calc_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.RIGHT]
@@ -1691,7 +1690,7 @@ def generate_proposal_docx(
             )
             insert_p(
                 f"{detail['product_name']} — {detail['pricing_model']} ({c_label})",
-                bold=True, space_before=4, space_after=2, font_size=10.5, color_rgb=RGBColor(15, 23, 42),
+                bold=True, space_before=4, space_after=2, font_size=10.5, color_rgb=RGBColor(56, 56, 92),
             )
             meta_parts = [
                 f"Pricing Model: {detail['pricing_model']}",
@@ -1707,7 +1706,7 @@ def generate_proposal_docx(
 
             insert_p(
                 "  |  ".join(meta_parts),
-                space_after=3, font_size=8.5, color_rgb=RGBColor(71, 85, 105),
+                space_after=3, font_size=8.5, color_rgb=RGBColor(86, 86, 116),
             )
 
             calc_tbl = insert_table(cols=3, col_widths=[2.0, 3.8, 1.6])
@@ -1731,11 +1730,11 @@ def generate_proposal_docx(
     # -------------------------------------------------------------------------
     insert_p(
         "Final Commercial Summary",
-        bold=True, space_before=6, space_after=3, font_size=12.5, color_rgb=RGBColor(234, 88, 12),
+        bold=True, space_before=6, space_after=3, font_size=12.5, color_rgb=RGBColor(44, 102, 145),
     )
     insert_p(
         f"Consolidated Contract Summary in Proposal Reporting Currency ({rep_curr}). Exclusive of applicable statutory taxes.",
-        space_after=5, font_size=9.0, color_rgb=RGBColor(71, 85, 105),
+        space_after=5, font_size=9.0, color_rgb=RGBColor(86, 86, 116),
     )
 
     sum_aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT]
@@ -1770,25 +1769,25 @@ def generate_proposal_docx(
     if abs(fx_adj) >= 0.01:
         insert_p(
             "* FX Rounding Adjustment reconciles independently rounded gross/discount display lines with the authoritative Contract FCV calculated from consolidated net FX conversion.",
-            space_before=3, space_after=3, font_size=8.5, color_rgb=RGBColor(71, 85, 105),
+            space_before=3, space_after=3, font_size=8.5, color_rgb=RGBColor(86, 86, 116),
         )
     else:
         insert_p(space_after=4)
 
     if is_multi_country:
-        insert_p("Consolidated Currency Conversion Note:", bold=True, space_before=3, space_after=2, font_size=9.5, color_rgb=RGBColor(11, 21, 40))
+        insert_p("Consolidated Currency Conversion Note:", bold=True, space_before=3, space_after=2, font_size=9.5, color_rgb=RGBColor(44, 102, 145))
         for cg in data["countries_grouped"]:
             n_curr = cg["native_currency"]
             fx_note = f" → {format_money(cg['contract_reporting_total'], rep_curr)} {rep_curr} (@ FX {cg['fx_multiplier']:.4f})" if n_curr != rep_curr else ""
             insert_p(
                 f"• {cg['country_name']}: {format_money(cg['contract_native_total'], n_curr)} {n_curr}{fx_note}",
-                space_before=1, space_after=1, font_size=9.0, color_rgb=RGBColor(71, 85, 105),
+                space_before=1, space_after=1, font_size=9.0, color_rgb=RGBColor(86, 86, 116),
             )
         insert_p(space_after=4)
 
     insert_p(
         "Note: All commercials indicated above are strictly exclusive of Government Taxes / VAT / GST.",
-        bold=True, space_before=4, space_after=10, font_size=9.5, color_rgb=RGBColor(180, 83, 9),
+        bold=True, space_before=4, space_after=10, font_size=9.5, color_rgb=RGBColor(143, 58, 18),
     )
 
     # Populate Proposal Content narrative, structured tables, and attachments
@@ -1845,25 +1844,25 @@ def generate_proposal_pdf(
 
     # Page 1 Header Bar
     header_rect = fitz.Rect(left, top, left + width, top + 60.0)
-    page.draw_rect(header_rect, color=(0.043, 0.082, 0.157), fill=(0.043, 0.082, 0.157))
+    page.draw_rect(header_rect, color=(0.173, 0.400, 0.569), fill=(0.173, 0.400, 0.569))
     page.insert_text(fitz.Point(left + 15, top + 25), "ADRENALIN COMMERCIAL PROPOSAL", fontsize=15, color=(1, 1, 1))
     page.insert_text(
         fitz.Point(left + 15, top + 45),
         f"Proposal Ref: {data['proposal_code']}  |  Snapshot #{data['snapshot_id']}  |  Date: {data['proposal_date']}",
-        fontsize=9.0, color=(0.918, 0.345, 0.047),
+        fontsize=9.0, color=(0.776, 0.812, 0.345),
     )
 
     y = top + 76.0
 
     # Overview Box
     overview_rect = fitz.Rect(left, y, left + width, y + 76.0)
-    page.draw_rect(overview_rect, color=(0.796, 0.835, 0.882), fill=(0.973, 0.980, 0.988))
-    page.insert_text(fitz.Point(left + 12, y + 19), f"Customer: {data['customer_name']}", fontsize=10, color=(0.043, 0.082, 0.157))
-    page.insert_text(fitz.Point(left + 290, y + 19), f"Currency: {data['reporting_currency']}", fontsize=10, color=(0.043, 0.082, 0.157))
-    page.insert_text(fitz.Point(left + 12, y + 39), f"Countries: {', '.join(data['countries'])}", fontsize=9, color=(0.278, 0.333, 0.416))
-    page.insert_text(fitz.Point(left + 290, y + 39), f"Duration: {data['contract_duration_display']}", fontsize=9, color=(0.278, 0.333, 0.416))
-    page.insert_text(fitz.Point(left + 12, y + 59), f"Tier: {data['customer_tier']}  |  Headcount: {data['total_headcount']:,}", fontsize=9, color=(0.278, 0.333, 0.416))
-    page.insert_text(fitz.Point(left + 290, y + 59), f"Deployment: {', '.join(data['deployments'])}", fontsize=9, color=(0.278, 0.333, 0.416))
+    page.draw_rect(overview_rect, color=(0.835, 0.835, 0.867), fill=(0.965, 0.976, 0.988))
+    page.insert_text(fitz.Point(left + 12, y + 19), f"Customer: {data['customer_name']}", fontsize=10, color=(0.173, 0.400, 0.569))
+    page.insert_text(fitz.Point(left + 290, y + 19), f"Currency: {data['reporting_currency']}", fontsize=10, color=(0.173, 0.400, 0.569))
+    page.insert_text(fitz.Point(left + 12, y + 39), f"Countries: {', '.join(data['countries'])}", fontsize=9, color=(0.337, 0.337, 0.455))
+    page.insert_text(fitz.Point(left + 290, y + 39), f"Duration: {data['contract_duration_display']}", fontsize=9, color=(0.337, 0.337, 0.455))
+    page.insert_text(fitz.Point(left + 12, y + 59), f"Tier: {data['customer_tier']}  |  Headcount: {data['total_headcount']:,}", fontsize=9, color=(0.337, 0.337, 0.455))
+    page.insert_text(fitz.Point(left + 290, y + 59), f"Deployment: {', '.join(data['deployments'])}", fontsize=9, color=(0.337, 0.337, 0.455))
 
     y += 94.0
 
@@ -1871,7 +1870,7 @@ def generate_proposal_pdf(
         nonlocal page, y
         page = pdf_doc.new_page(width=page_w, height=page_h)
         cont_rect = fitz.Rect(left, top, left + width, top + 24.0)
-        page.draw_rect(cont_rect, color=(0.043, 0.082, 0.157), fill=(0.043, 0.082, 0.157))
+        page.draw_rect(cont_rect, color=(0.173, 0.400, 0.569), fill=(0.173, 0.400, 0.569))
         page.insert_text(
             fitz.Point(left + 10, top + 16),
             f"ADRENALIN COMMERCIAL PROPOSAL (CONTINUED)  |  Ref: {data['proposal_code']}  |  Snapshot #{data['snapshot_id']}",
@@ -1899,12 +1898,12 @@ def generate_proposal_pdf(
     calc_details = data.get("calculation_details") or []
     if calc_details:
         ensure_space(80.0)
-        page.insert_text(fitz.Point(left, y), "COMMERCIAL CALCULATION DETAILS", fontsize=11.5, color=(0.918, 0.345, 0.047))
+        page.insert_text(fitz.Point(left, y), "COMMERCIAL CALCULATION DETAILS", fontsize=11.5, color=(0.173, 0.400, 0.569))
         y += 13.0
         page.insert_text(
             fitz.Point(left, y),
             "Formula-by-formula commercial calculation breakdown from approved snapshot values.",
-            fontsize=8.0, color=(0.278, 0.333, 0.416),
+            fontsize=8.0, color=(0.337, 0.337, 0.455),
         )
         y += 12.0
 
@@ -1917,7 +1916,7 @@ def generate_proposal_pdf(
         def draw_calc_table_header():
             nonlocal y
             hdr_rect = fitz.Rect(left, y, left + width, y + 20.0)
-            page.draw_rect(hdr_rect, color=(0.043, 0.082, 0.157), fill=(0.043, 0.082, 0.157))
+            page.draw_rect(hdr_rect, color=(0.173, 0.400, 0.569), fill=(0.173, 0.400, 0.569))
             page.insert_text(fitz.Point(c_step_x, y + 13.5), "Calculation Step", fontsize=8.5, color=(1, 1, 1))
             page.insert_text(fitz.Point(c_form_x, y + 13.5), "Formula & Snapshot Inputs", fontsize=8.5, color=(1, 1, 1))
             insert_right(c_amt_rx, y + 13.5, "Calculated Amount", fontsize=8.5, color=(1, 1, 1))
@@ -1941,13 +1940,13 @@ def generate_proposal_pdf(
 
             ensure_space(72.0)
             banner_rect = fitz.Rect(left, y, left + width, y + 28.0)
-            page.draw_rect(banner_rect, color=(0.796, 0.835, 0.882), fill=(0.945, 0.961, 0.976))
+            page.draw_rect(banner_rect, color=(0.835, 0.835, 0.867), fill=(0.937, 0.953, 0.973))
             page.insert_text(
                 fitz.Point(left + 6, y + 12),
                 f"{detail['product_name']} - {detail['pricing_model']} ({c_label})",
-                fontsize=9.0, color=(0.043, 0.082, 0.157),
+                fontsize=9.0, color=(0.173, 0.400, 0.569),
             )
-            page.insert_text(fitz.Point(left + 6, y + 23), meta_line, fontsize=7.5, color=(0.278, 0.333, 0.416))
+            page.insert_text(fitz.Point(left + 6, y + 23), meta_line, fontsize=7.5, color=(0.337, 0.337, 0.455))
             y += 28.0
 
             draw_calc_table_header()
@@ -1962,24 +1961,24 @@ def generate_proposal_pdf(
                     page.insert_text(
                         fitz.Point(left, y - 2),
                         f"{detail['product_name']} ({c_label}) - continued",
-                        fontsize=8.5, color=(0.043, 0.082, 0.157),
+                        fontsize=8.5, color=(0.173, 0.400, 0.569),
                     )
                     y += 4.0
                     draw_calc_table_header()
 
                 is_final = bool(step.get("is_final"))
-                row_fill = (1.0, 0.969, 0.929) if is_final else ((0.973, 0.980, 0.988) if s_idx % 2 == 1 else (1, 1, 1))
-                row_border = (0.918, 0.345, 0.047) if is_final else (0.796, 0.835, 0.882)
+                row_fill = (0.910, 0.925, 0.737) if is_final else ((0.965, 0.976, 0.988) if s_idx % 2 == 1 else (1, 1, 1))
+                row_border = (0.776, 0.812, 0.345) if is_final else (0.835, 0.835, 0.867)
                 row_rect = fitz.Rect(left, y, left + width, y + row_h)
                 page.draw_rect(row_rect, color=row_border, fill=row_fill)
 
-                lbl_color = (0.043, 0.082, 0.157) if is_final else (0.059, 0.090, 0.165)
-                amt_color = (0.761, 0.255, 0.047) if is_final else (0.059, 0.090, 0.165)
+                lbl_color = (0.173, 0.400, 0.569) if is_final else (0.220, 0.220, 0.361)
+                amt_color = (0.173, 0.400, 0.569) if is_final else (0.220, 0.220, 0.361)
 
                 for li, l_txt in enumerate(lbl_lines):
                     page.insert_text(fitz.Point(c_step_x, y + 12.0 + li * 10.5), l_txt, fontsize=8.0, color=lbl_color)
                 for fi, f_txt in enumerate(form_lines):
-                    page.insert_text(fitz.Point(c_form_x, y + 12.0 + fi * 10.5), f_txt, fontsize=7.8, color=(0.278, 0.333, 0.416))
+                    page.insert_text(fitz.Point(c_form_x, y + 12.0 + fi * 10.5), f_txt, fontsize=7.8, color=(0.337, 0.337, 0.455))
                 insert_right(c_amt_rx, y + 12.0, step["result_pdf"], fontsize=8.2 if is_final else 8.0, color=amt_color)
                 y += row_h
 
@@ -2014,7 +2013,7 @@ def generate_proposal_pdf(
     def draw_summary_header():
         nonlocal y
         tbl_header = fitz.Rect(left, y, left + width, y + 22.0)
-        page.draw_rect(tbl_header, color=(0.043, 0.082, 0.157), fill=(0.043, 0.082, 0.157))
+        page.draw_rect(tbl_header, color=(0.173, 0.400, 0.569), fill=(0.173, 0.400, 0.569))
         page.insert_text(fitz.Point(x_comp, y + 15), "Commercial Component", fontsize=9, color=(1, 1, 1))
         page.insert_text(fitz.Point(x_basis, y + 15), "Billing Basis", fontsize=9, color=(1, 1, 1))
         insert_right(r_yr1, y + 15, "First Year", fontsize=9, color=(1, 1, 1))
@@ -2022,31 +2021,31 @@ def generate_proposal_pdf(
         y += 22.0
 
     ensure_space(64.0)
-    page.insert_text(fitz.Point(left, y), "FINAL COMMERCIAL SUMMARY", fontsize=11.5, color=(0.918, 0.345, 0.047))
+    page.insert_text(fitz.Point(left, y), "FINAL COMMERCIAL SUMMARY", fontsize=11.5, color=(0.173, 0.400, 0.569))
     y += 12.0
     draw_summary_header()
 
     for idx, (comp, basis, yr1, fcv) in enumerate(rows_data):
         if ensure_space(20.0):
             draw_summary_header()
-        fill_color = (0.945, 0.961, 0.976) if idx % 2 == 1 else (1, 1, 1)
+        fill_color = (0.937, 0.953, 0.973) if idx % 2 == 1 else (1, 1, 1)
         row_rect = fitz.Rect(left, y, left + width, y + 20.0)
-        page.draw_rect(row_rect, color=(0.796, 0.835, 0.882), fill=fill_color)
-        page.insert_text(fitz.Point(x_comp, y + 14), comp[:40], fontsize=8.5, color=(0.059, 0.090, 0.165))
-        page.insert_text(fitz.Point(x_basis, y + 14), basis, fontsize=8.5, color=(0.278, 0.333, 0.416))
-        insert_right(r_yr1, y + 14, yr1, fontsize=8.5, color=(0.059, 0.090, 0.165))
-        insert_right(r_fcv, y + 14, fcv, fontsize=8.5, color=(0.059, 0.090, 0.165))
+        page.draw_rect(row_rect, color=(0.835, 0.835, 0.867), fill=fill_color)
+        page.insert_text(fitz.Point(x_comp, y + 14), comp[:40], fontsize=8.5, color=(0.220, 0.220, 0.361))
+        page.insert_text(fitz.Point(x_basis, y + 14), basis, fontsize=8.5, color=(0.337, 0.337, 0.455))
+        insert_right(r_yr1, y + 14, yr1, fontsize=8.5, color=(0.220, 0.220, 0.361))
+        insert_right(r_fcv, y + 14, fcv, fontsize=8.5, color=(0.220, 0.220, 0.361))
         y += 20.0
 
     # FCV Row
     if ensure_space(28.0):
         draw_summary_header()
     total_rect = fitz.Rect(left, y, left + width, y + 26.0)
-    page.draw_rect(total_rect, color=(0.918, 0.345, 0.047), fill=(1.0, 0.969, 0.929))
-    page.insert_text(fitz.Point(x_comp, y + 17), f"FINAL CONTRACT VALUE (FCV) - {rep_curr}", fontsize=9.5, color=(0.043, 0.082, 0.157))
-    page.insert_text(fitz.Point(x_basis, y + 17), f"{data['contract_term_months']} Months", fontsize=9, color=(0.278, 0.333, 0.416))
-    insert_right(r_yr1, y + 17, format_money_pdf(data["annual_fcv"], rep_curr), fontsize=9.5, color=(0.043, 0.082, 0.157))
-    insert_right(r_fcv, y + 17, format_money_pdf(data["fcv"], rep_curr), fontsize=10, color=(0.761, 0.255, 0.047))
+    page.draw_rect(total_rect, color=(0.776, 0.812, 0.345), fill=(0.910, 0.925, 0.737))
+    page.insert_text(fitz.Point(x_comp, y + 17), f"FINAL CONTRACT VALUE (FCV) - {rep_curr}", fontsize=9.5, color=(0.173, 0.400, 0.569))
+    page.insert_text(fitz.Point(x_basis, y + 17), f"{data['contract_term_months']} Months", fontsize=9, color=(0.337, 0.337, 0.455))
+    insert_right(r_yr1, y + 17, format_money_pdf(data["annual_fcv"], rep_curr), fontsize=9.5, color=(0.173, 0.400, 0.569))
+    insert_right(r_fcv, y + 17, format_money_pdf(data["fcv"], rep_curr), fontsize=10, color=(0.173, 0.400, 0.569))
     y += 26.0
 
     if abs(fx_adj) >= 0.01:
@@ -2055,7 +2054,7 @@ def generate_proposal_pdf(
         page.insert_text(
             fitz.Point(left, y),
             "* FX Rounding Adjustment reconciles independently rounded display lines with authoritative Contract FCV.",
-            fontsize=7.5, color=(0.278, 0.333, 0.416),
+            fontsize=7.5, color=(0.337, 0.337, 0.455),
         )
         y += 20.0
     else:
@@ -2064,7 +2063,7 @@ def generate_proposal_pdf(
     # Multi-Country Breakdown
     if len(data["countries_grouped"]) > 1:
         ensure_space(28.0)
-        page.insert_text(fitz.Point(left, y), "MULTI-COUNTRY REGIONAL BREAKDOWN", fontsize=10, color=(0.043, 0.082, 0.157))
+        page.insert_text(fitz.Point(left, y), "MULTI-COUNTRY REGIONAL BREAKDOWN", fontsize=10, color=(0.173, 0.400, 0.569))
         y += 14.0
         for cg in data["countries_grouped"]:
             ensure_space(15.0)
@@ -2073,7 +2072,7 @@ def generate_proposal_pdf(
             page.insert_text(
                 fitz.Point(left + 10, y),
                 f"- {cg['country_name']} ({n_curr}): {format_money_pdf(cg['contract_native_total'], n_curr)}{fx_str}",
-                fontsize=8.5, color=(0.278, 0.333, 0.416),
+                fontsize=8.5, color=(0.337, 0.337, 0.455),
             )
             y += 13.0
         y += 8.0
@@ -2081,7 +2080,7 @@ def generate_proposal_pdf(
     # Line items breakdown summary on PDF
     if data["all_line_items"] or data["all_service_lines"]:
         ensure_space(28.0)
-        page.insert_text(fitz.Point(left, y), "ITEMIZED COMMERCIAL SCHEDULE", fontsize=10.5, color=(0.043, 0.082, 0.157))
+        page.insert_text(fitz.Point(left, y), "ITEMIZED COMMERCIAL SCHEDULE", fontsize=10.5, color=(0.173, 0.400, 0.569))
         y += 14.0
         for p in data["products_commercials"]:
             n_curr = p["native_currency"]
@@ -2089,20 +2088,20 @@ def generate_proposal_pdf(
                 desc = f"- {item.get('target_name')} ({p['country_name']}): Qty {float(item.get('average_monthly_volume') or 0):,.0f} | Contract Gross: {format_money_pdf(item.get('contract_subscription_before_discount') or item.get('contract_subscription_after_discount'), n_curr)}"
                 for d_line in _wrap_pdf_lines(fitz, desc, width - 16.0, fontsize=8.5):
                     ensure_space(13.0)
-                    page.insert_text(fitz.Point(left + 10, y), d_line, fontsize=8.5, color=(0.059, 0.090, 0.165))
+                    page.insert_text(fitz.Point(left + 10, y), d_line, fontsize=8.5, color=(0.220, 0.220, 0.361))
                     y += 13.0
         for srv in data["all_service_lines"]:
             curr = srv.get("currency_code") or rep_curr
             desc = f"- Service - {srv.get('role_name')}: {float(srv.get('man_days') or 0):g} Days @ {format_money_pdf(srv.get('day_rate'), curr)}/day = {format_money_pdf(srv.get('service_line_total'), curr)}"
             for d_line in _wrap_pdf_lines(fitz, desc, width - 16.0, fontsize=8.5):
                 ensure_space(13.0)
-                page.insert_text(fitz.Point(left + 10, y), d_line, fontsize=8.5, color=(0.059, 0.090, 0.165))
+                page.insert_text(fitz.Point(left + 10, y), d_line, fontsize=8.5, color=(0.220, 0.220, 0.361))
                 y += 13.0
         y += 10.0
 
     # Contractual Footer Sections Notice
     ensure_space(54.0)
-    page.insert_text(fitz.Point(left, y), "T&C for above Commercials, Payment Terms & Terms of Proposal", fontsize=9.5, color=(0.043, 0.082, 0.157))
+    page.insert_text(fitz.Point(left, y), "T&C for above Commercials, Payment Terms & Terms of Proposal", fontsize=9.5, color=(0.173, 0.400, 0.569))
     y += 13.0
     notes = [
         "1. The above commercials are strictly exclusive of Government Taxes / VAT / GST.",
@@ -2111,7 +2110,7 @@ def generate_proposal_pdf(
     ]
     for n in notes:
         ensure_space(13.0)
-        page.insert_text(fitz.Point(left + 8, y), n, fontsize=8, color=(0.278, 0.333, 0.416))
+        page.insert_text(fitz.Point(left + 8, y), n, fontsize=8, color=(0.337, 0.337, 0.455))
         y += 12.0
 
     total_pages = len(pdf_doc)
@@ -2120,7 +2119,7 @@ def generate_proposal_pdf(
         p_obj.insert_text(
             fitz.Point(left, 814.0),
             f"Adrenalin Deal Desk Commercial Calculator  |  Authoritative Snapshot #{data['snapshot_id']}  |  Page {page_idx + 1} of {total_pages}",
-            fontsize=7.5, color=(0.584, 0.639, 0.722),
+            fontsize=7.5, color=(0.455, 0.455, 0.553),
         )
 
     output_stream = io.BytesIO()

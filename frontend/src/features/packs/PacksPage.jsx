@@ -66,7 +66,7 @@ function mapBackendPacks(backendPacks, backendFeatures) {
       description: `Commercial pack bundle (${bp.variant} tier).`,
       code: bp.code,
       familyId: bp.product_family_id || '',
-      color: PRESET_COLORS[index % PRESET_COLORS.length]?.hex || '#F26522',
+      color: PRESET_COLORS[index % PRESET_COLORS.length]?.hex || '#2C6691',
       variant: bp.variant || 'standard',
       status: bp.status || 'active',
       versionId: ver?.id || null,
@@ -392,7 +392,7 @@ export function PacksPage() {
   }
 
   return (
-    <div className="h-screen w-full flex flex-col bg-slate-100 overflow-hidden text-slate-800 antialiased font-sans">
+    <div className="h-screen w-full flex flex-col bg-white overflow-hidden text-slate-800 antialiased font-sans">
       {/* 1. Top Navigation with Pack Builder highlighted */}
       <CatalogueTopNav activeSection="packs" />
 
@@ -403,29 +403,29 @@ export function PacksPage() {
       />
 
       {/* Backend Integration Status Banner */}
-      <div className="bg-slate-900 border-b border-slate-800 px-4 sm:px-6 py-2 flex items-center justify-between text-[11px] text-slate-300">
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2 flex items-center justify-between text-[11px] text-slate-500">
         <div className="flex items-center gap-2">
           {isLoading ? (
-            <span className="flex items-center gap-1.5 text-orange-400">
+            <span className="flex items-center gap-1.5 text-primary-600">
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               <span>Loading packs...</span>
             </span>
           ) : isLiveBackendData ? (
-            <span className="flex items-center gap-1.5 text-emerald-400">
+            <span className="flex items-center gap-1.5 text-emerald-600">
               <Database className="w-4 h-4" aria-hidden="true" />
               <span>
                 Live Packs &amp; Catalogue ({packs.length} packs, {products.length} products)
               </span>
             </span>
           ) : (
-            <span className="flex items-center gap-1.5 text-amber-400">
+            <span className="flex items-center gap-1.5 text-amber-600">
               <AlertCircle className="w-4 h-4" aria-hidden="true" />
               <span>Service unavailable &bull; {apiError || 'no data loaded'}</span>
             </span>
           )}
 
           {mutationNotice && (
-            <span className="hidden md:inline-block ml-3 px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px]">
+            <span className="hidden md:inline-block ml-3 px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px]">
               {mutationNotice}
             </span>
           )}
@@ -435,7 +435,7 @@ export function PacksPage() {
           type="button"
           onClick={handleRefresh}
           disabled={isLoading}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer disabled:opacity-50 text-[10px]"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-100 text-slate-500 hover:text-primary-600 transition-colors cursor-pointer disabled:opacity-50 text-[10px]"
           title="Refresh packs and catalogue"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -495,8 +495,8 @@ export function PacksPage() {
             />
           ) : (
             /* Default Empty Workspace */
-            <div className="flex-1 flex flex-col items-center justify-center p-6 bg-[#F8FAFC] text-center select-none">
-              <div className="w-16 h-16 rounded-2xl bg-orange-50 border border-orange-200/80 flex items-center justify-center text-orange-600 mb-4 shadow-xs">
+            <div className="flex-1 flex flex-col items-center justify-center p-6 bg-white text-center select-none">
+              <div className="w-16 h-16 rounded-2xl bg-primary-50 border border-primary-200/80 flex items-center justify-center text-primary-600 mb-4 shadow-xs">
                 <Package className="w-8 h-8" aria-hidden="true" />
               </div>
               <p className="text-[14px] font-semibold text-slate-700 mb-4 max-w-sm">
@@ -508,7 +508,7 @@ export function PacksPage() {
                   setDuplicatedTemplate(null)
                   setSelectedPackId('new')
                 }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-[13px] font-semibold rounded-lg bg-[#F26522] hover:bg-orange-600 active:bg-orange-700 text-white shadow-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 active:bg-primary-700 text-white shadow-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Create First Pack</span>

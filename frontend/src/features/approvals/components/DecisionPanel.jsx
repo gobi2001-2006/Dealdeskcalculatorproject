@@ -30,7 +30,7 @@ export function DecisionPanel({ action, onDecide, busy }) {
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         placeholder="Enter your approval notes or rejection rationale..."
-        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500"
       />
       {localError && <p className="mt-1 text-[13px] text-rose-700" role="alert">{localError}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -38,7 +38,7 @@ export function DecisionPanel({ action, onDecide, busy }) {
           type="button"
           disabled={busy}
           onClick={() => submit('approved')}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-4 py-2 text-[14px] font-bold text-white hover:bg-primary-400 disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
           <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Approve
         </button>

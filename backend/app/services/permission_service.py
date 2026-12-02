@@ -77,8 +77,9 @@ STAGE_PERMISSION = {
     "final_l2_cfo": "approval.final_l2_cfo",
 }
 
-# Permissions that can never be removed from the Admin role (prevents locking everyone out).
-ADMIN_LOCKED = {"admin.roles", "admin.users"}
+# Always held by the Admin role, so an Admin can open and use every page and can never be locked out.
+# Approval decisions are the exception: they belong to the approvers unless ticked in the matrix.
+ADMIN_LOCKED = PERMISSION_CODES - set(STAGE_PERMISSION.values())
 
 
 class PermissionDenied(Exception):
@@ -97,8 +98,7 @@ def user_permissions(db: Session, user_id: int) -> set[str]:
         .where(UserRole.user_id == user_id)
     )
     perms = set(db.execute(stmt).scalars().all())
-    # Safety rule, not business configuration: the Admin role always keeps "Manage users" and
-    # "Manage roles & permissions", so an empty or edited matrix can never lock every Admin out.
+    # The Admin role always has full page access, whatever the matrix rows say.
     if "admin" in user_role_codes(db, user_id):
         perms |= ADMIN_LOCKED
     return perms
@@ -259,7 +259,7 @@ def set_matrix(db: Session, grants: dict[str, list[str]], acting_user_id: Option
         if unknown:
             raise ValueError(f"Unknown permission(s): {', '.join(sorted(unknown))}.")
         if role_code == "admin" and not ADMIN_LOCKED.issubset(set(perms)):
-            raise ValueError("The Admin role must keep 'Manage users' and 'Manage roles & permissions'.")
+            raise ValueError("The Admin role keeps access to every page; only approval decisions can be changed.")
 
     before = get_matrix(db)["grants"]
     for role_code, perms in grants.items():

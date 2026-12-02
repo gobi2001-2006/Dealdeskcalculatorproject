@@ -62,7 +62,7 @@ export function ServiceRatesSection({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center shrink-0">
             <Briefcase className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
@@ -100,7 +100,7 @@ export function ServiceRatesSection({
             <button
               type="button"
               onClick={onOpenAddServiceRate}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg shadow-2xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-bold text-white bg-primary-600 hover:bg-primary-400 rounded-full shadow-2xs transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Add Service Rate</span>
@@ -171,7 +171,7 @@ export function ServiceRatesSection({
                           </span>
                         )}
                         {status === 'saving' && (
-                          <span className="inline-flex items-center text-[10px] text-orange-600 font-medium">
+                          <span className="inline-flex items-center text-[10px] text-primary-600 font-medium">
                             Saving...
                           </span>
                         )}
@@ -215,7 +215,7 @@ export function ServiceRatesSection({
                           className={`w-32 pl-7 pr-2.5 py-1.5 text-right text-[13px] sm:text-[14px] font-mono font-medium rounded border ${
                             isVersionLocked
                               ? 'bg-slate-50 text-slate-500 border-slate-200 cursor-not-allowed'
-                              : 'bg-white border-slate-300 hover:border-slate-400 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500'
+                              : 'bg-white border-slate-300 hover:border-slate-400 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500'
                           }`}
                         />
                       </div>

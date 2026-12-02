@@ -67,12 +67,12 @@ function AddRowTableRow({
   }
 
   return (
-    <tr className="bg-amber-50/70 border-b-2 border-orange-400 animate-in fade-in duration-100">
+    <tr className="bg-amber-50/70 border-b-2 border-primary-400 animate-in fade-in duration-100">
       <td className="py-2.5 px-3.5">
         <select
           value={familyId}
           onChange={handleFamilyChange}
-          className="w-full text-[13px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-orange-500 text-slate-800"
+          className="w-full text-[13px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-primary-500 text-slate-800"
           aria-label="New product family"
         >
           {families.map((f) => (
@@ -91,7 +91,7 @@ function AddRowTableRow({
             if (error) setError('')
           }}
           placeholder="Solution name..."
-          className="w-full text-[13px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-orange-500 text-slate-800"
+          className="w-full text-[13px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-primary-500 text-slate-800"
           aria-label="New solution name"
         />
         {error && (
@@ -106,7 +106,7 @@ function AddRowTableRow({
           value={subItem}
           onChange={(e) => setSubItem(e.target.value)}
           placeholder="Sub-item / Partner..."
-          className="w-full text-[13px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-orange-500 text-slate-800"
+          className="w-full text-[13px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-primary-500 text-slate-800"
           aria-label="New partner or sub-item"
         />
       </td>
@@ -116,7 +116,7 @@ function AddRowTableRow({
           value={code}
           onChange={(e) => setCode(e.target.value)}
           placeholder="CODE-001"
-          className="w-full text-[13px] font-mono bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-orange-500 text-slate-800 uppercase"
+          className="w-full text-[13px] font-mono bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-primary-500 text-slate-800 uppercase"
           aria-label="New product code"
         />
       </td>
@@ -124,7 +124,7 @@ function AddRowTableRow({
         <select
           value={type}
           onChange={(e) => setType(e.target.value)}
-          className="w-full text-[13px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-orange-500 text-slate-800"
+          className="w-full text-[13px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-primary-500 text-slate-800"
           aria-label="New product type"
         >
           {PRODUCT_TYPES.map((t) => (
@@ -310,17 +310,17 @@ export function ProductTable({
               groupedProducts.map(({ family, items }) => (
                 <Fragment key={`group-${family.id}`}>
                   {/* Dark navy group-header row matching reference */}
-                  <tr className="bg-[#0B1528] text-white">
+                  <tr className="bg-primary-100 text-slate-900">
                     <td
                       colSpan={6}
                       className="py-2 px-4 text-[12px] font-semibold tracking-wide"
                     >
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-orange-400"></span>
+                          <span className="w-2.5 h-2.5 rounded-full bg-secondary"></span>
                           <span>{family.name}</span>
                         </span>
-                        <span className="text-[10px] font-mono text-slate-300 bg-slate-800/80 px-2.5 py-0.5 rounded">
+                        <span className="text-[10px] font-mono text-slate-500 bg-white px-2.5 py-0.5 rounded">
                           {items.length} {items.length === 1 ? 'item' : 'items'}
                         </span>
                       </div>
@@ -347,7 +347,7 @@ export function ProductTable({
                       return (
                         <tr
                           key={prod.id}
-                          className="bg-amber-50/80 border-b border-orange-200"
+                          className="bg-amber-50/80 border-b border-primary-200"
                         >
                           <td className="py-2.5 px-3.5">
                             <span className="text-[13px] font-semibold text-slate-800">
@@ -364,7 +364,7 @@ export function ProductTable({
                                   solution: e.target.value,
                                 })
                               }
-                              className="w-full text-[13px] bg-white border border-slate-300 rounded px-2.5 py-1 focus:ring-1 focus:ring-orange-500"
+                              className="w-full text-[13px] bg-white border border-slate-300 rounded px-2.5 py-1 focus:ring-1 focus:ring-primary-500"
                               aria-label="Edit solution name"
                             />
                             {editError && (
@@ -383,7 +383,7 @@ export function ProductTable({
                                   subItem: e.target.value,
                                 })
                               }
-                              className="w-full text-[13px] bg-white border border-slate-300 rounded px-2.5 py-1 focus:ring-1 focus:ring-orange-500"
+                              className="w-full text-[13px] bg-white border border-slate-300 rounded px-2.5 py-1 focus:ring-1 focus:ring-primary-500"
                               aria-label="Edit partner or sub-item"
                             />
                           </td>
@@ -397,7 +397,7 @@ export function ProductTable({
                                   code: e.target.value,
                                 })
                               }
-                              className="w-full text-[13px] font-mono bg-white border border-slate-300 rounded px-2.5 py-1 focus:ring-1 focus:ring-orange-500"
+                              className="w-full text-[13px] font-mono bg-white border border-slate-300 rounded px-2.5 py-1 focus:ring-1 focus:ring-primary-500"
                               aria-label="Edit product code"
                             />
                           </td>
@@ -410,7 +410,7 @@ export function ProductTable({
                                   type: e.target.value,
                                 })
                               }
-                              className="w-full text-[13px] bg-white border border-slate-300 rounded px-2.5 py-1 focus:ring-1 focus:ring-orange-500"
+                              className="w-full text-[13px] bg-white border border-slate-300 rounded px-2.5 py-1 focus:ring-1 focus:ring-primary-500"
                               aria-label="Edit product type"
                             >
                               {PRODUCT_TYPES.map((t) => (
@@ -449,7 +449,7 @@ export function ProductTable({
                     return (
                       <tr
                         key={prod.id}
-                        className="bg-[#F9F9FB] hover:bg-slate-100/80 transition-colors group"
+                        className="bg-slate-50 hover:bg-slate-100/80 transition-colors group"
                       >
                         {/* L1 Family */}
                         <td className="py-2.5 px-4 text-slate-600 font-medium">
@@ -528,7 +528,7 @@ export function ProductTable({
             <span>AI Agent Module</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-orange-600" aria-hidden="true"></span>
+            <span className="w-2 h-2 rounded-full bg-primary-600" aria-hidden="true"></span>
             <span>Partner Integrated</span>
           </span>
         </div>

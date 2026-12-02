@@ -1,5 +1,146 @@
 @import "tailwindcss";
 
+/*
+ * Adrenalin Max 2.0 style guide (classic palette, desktop).
+ * This block is the single place the palette, fonts, radii and shadows are defined. Tailwind's own
+ * slate / emerald / amber / rose / sky ... names are re-pointed at the guide's colours, so every
+ * existing class follows the guide. Steps marked "guide" are its exact values; the others are tints
+ * or darker shades of them (darker ones keep small text readable).
+ */
+@theme {
+  --font-sans: 'Open Sans Variable', 'Open Sans', 'Segoe UI', Arial, sans-serif;
+  --font-mono: 'Open Sans Variable', 'Open Sans', 'Segoe UI', Arial, sans-serif; /* figures: tabular digits below */
+  --font-display: 'Montserrat Variable', 'Montserrat', 'Open Sans Variable', Arial, sans-serif;
+
+  /* Primary blue: links, active icons, buttons */
+  --color-primary-50: #f6f9fc;  /* guide: table light gray */
+  --color-primary-100: #e6ecf4; /* guide: hover state blue */
+  --color-primary-200: #cae3f3; /* guide: light blue */
+  --color-primary-300: #97c1de;
+  --color-primary-400: #64a0cc; /* guide: light primary blue (hover) */
+  --color-primary-500: #2c6691; /* guide: focused field border */
+  --color-primary-600: #2c6691; /* guide: primary blue */
+  --color-primary-700: #255679;
+  --color-primary-800: #1e4663;
+  --color-primary-900: #17364d;
+  --color-primary-950: #102536;
+
+  /* Secondary green: selected states, progress, count indicators */
+  --color-secondary: #c6cf58;       /* guide */
+  --color-secondary-light: #e8ecbc; /* guide */
+  --color-nav: #fafafa;             /* guide: top bar */
+
+  /* Text and neutrals */
+  --color-slate-50: #f6f9fc;  /* guide: table light gray */
+  --color-slate-100: #eff3f8; /* guide: table dark gray */
+  --color-slate-200: #d5d5dd; /* guide: outline gray (#74748D at 30%) */
+  --color-slate-300: #c5c5c5; /* guide: disabled gray, field border */
+  --color-slate-400: #74748d; /* guide: text light */
+  --color-slate-500: #74748d; /* guide: text light */
+  --color-slate-600: #565674;
+  --color-slate-700: #38385c; /* guide: text dark */
+  --color-slate-800: #38385c;
+  --color-slate-900: #38385c;
+  --color-slate-950: #38385c; /* guide: overlay (used at 80%) */
+
+  /* Success green */
+  --color-emerald-50: #eff6ea;
+  --color-emerald-100: #dcebd2;
+  --color-emerald-200: #aecd9b; /* guide: light success green */
+  --color-emerald-300: #aecd9b;
+  --color-emerald-400: #7fb260;
+  --color-emerald-500: #509625; /* guide: success green */
+  --color-emerald-600: #509625;
+  --color-emerald-700: #3f771d;
+  --color-emerald-800: #336117;
+  --color-emerald-900: #284c12;
+  --color-emerald-950: #1f3b0e;
+
+  /* Revision amber */
+  --color-amber-50: #fef8e6;
+  --color-amber-100: #fdf0c2; /* guide: light yellow */
+  --color-amber-200: #f6d9a6;
+  --color-amber-300: #f0b46d; /* guide: light revision amber */
+  --color-amber-400: #f0b46d;
+  --color-amber-500: #f5753e; /* guide: revision amber */
+  --color-amber-600: #d95a22;
+  --color-amber-700: #b04615;
+  --color-amber-800: #8f3a12;
+  --color-amber-900: #732f10;
+  --color-amber-950: #5a250c;
+
+  /* Error red */
+  --color-rose-50: #fdf2f2;
+  --color-rose-100: #ffe2e0; /* guide */
+  --color-rose-200: #eaa9a9; /* guide: light error red */
+  --color-rose-300: #eaa9a9;
+  --color-rose-400: #e86161;
+  --color-rose-500: #e86161; /* guide: error red */
+  --color-rose-600: #d64545;
+  --color-rose-700: #b53030;
+  --color-rose-800: #942626;
+  --color-rose-900: #761e1e;
+  --color-rose-950: #5c1717;
+  --color-red-50: var(--color-rose-50);
+  --color-red-100: var(--color-rose-100);
+  --color-red-200: var(--color-rose-200);
+  --color-red-400: var(--color-rose-400);
+  --color-red-500: var(--color-rose-500);
+  --color-red-600: var(--color-rose-600);
+  --color-red-700: var(--color-rose-700);
+  --color-red-800: var(--color-rose-800);
+
+  /* Informational blues all follow the primary scale */
+  --color-sky-50: var(--color-primary-50);
+  --color-sky-100: var(--color-primary-100);
+  --color-sky-200: var(--color-primary-200);
+  --color-sky-600: var(--color-primary-600);
+  --color-sky-700: var(--color-primary-600);
+  --color-sky-800: var(--color-primary-700);
+  --color-sky-900: var(--color-primary-800);
+  --color-sky-950: var(--color-primary-900);
+  --color-blue-50: var(--color-primary-50);
+  --color-blue-100: var(--color-primary-100);
+  --color-blue-200: var(--color-primary-200);
+  --color-blue-300: var(--color-primary-300);
+  --color-blue-500: #54a5dd; /* guide: holiday blue */
+  --color-blue-600: var(--color-primary-600);
+  --color-blue-700: var(--color-primary-600);
+  --color-blue-800: var(--color-primary-700);
+  --color-blue-950: var(--color-primary-900);
+  --color-indigo-50: #f0f4ff;
+  --color-indigo-200: #c1d3fe; /* guide */
+  --color-indigo-500: #64a0cc;
+  --color-indigo-700: var(--color-primary-600);
+  --color-indigo-800: var(--color-primary-700);
+  --color-teal-50: #edf5f5;
+  --color-teal-200: #c5dedd; /* guide */
+  --color-teal-600: var(--color-primary-600);
+  --color-teal-700: var(--color-primary-600);
+  --color-purple-50: #f9f1ff;
+  --color-purple-200: #ecceff; /* guide */
+  --color-purple-500: #a220f6; /* guide: leave purple */
+  --color-purple-600: #a220f6;
+  --color-purple-700: #7d14c0;
+  --color-violet-100: var(--color-purple-50);
+  --color-violet-600: var(--color-purple-600);
+  --color-violet-800: var(--color-purple-700);
+  --color-indigo-100: #e0e9ff;
+  --color-green-700: var(--color-emerald-700);
+  --color-orange-600: #f0b46d; /* guide: light revision amber */
+
+  /* Cards 15 px, drawers and menus 8 px, fields and tables 4 px */
+  --radius-xl: 15px;
+  --radius-2xl: 15px;
+  --radius-lg: 8px;
+  --shadow-2xs: none;
+  --shadow-xs: 0 4px 16px #eaeaea;
+  --shadow-sm: 0 4px 20px #eaeaea;
+  --shadow-md: 0 4px 20px #e0e0e6;
+  --shadow-lg: 0 6px 20px #d8d8e8;
+  --shadow-nav: 0 4px 20px #eaeaea;
+}
+
 :root {
   --font-page-title: 26px;
   --font-section-heading: 19px;
@@ -24,10 +165,10 @@
     margin: 0;
     padding: 0;
     height: 100%;
-    overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    background-color: #f1f5f9;
-    color: #0f172a;
+    overflow: clip;
+    font-family: var(--font-sans);
+    background-color: #ffffff;
+    color: var(--color-slate-700);
     font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
@@ -36,11 +177,18 @@
 
   #root {
     height: 100%;
-    overflow: hidden;
+    overflow: clip;
     display: flex;
     flex-direction: column;
-    background-color: #f1f5f9;
+    background-color: #ffffff;
     font-size: 14px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
   }
 
   label {
@@ -123,4 +271,22 @@
 .helper-text {
   font-size: 11px;
   line-height: 1.4;
+}
+
+/* Style guide component rules that apply to every field, figure and disabled button. */
+input:not([type='checkbox'], [type='radio'], [type='color']),
+select,
+textarea {
+  border-radius: 4px;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+button.bg-primary-600:disabled {
+  background-color: #c5c5c5;
+  border-color: #c5c5c5;
+  color: #fafafa;
+  opacity: 1;
 }

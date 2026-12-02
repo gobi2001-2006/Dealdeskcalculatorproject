@@ -23,7 +23,7 @@ export function PackEditor({
   const [description, setDescription] = useState(pack?.description || '')
   const [code, setCode] = useState(pack?.code || '')
   const [familyId, setFamilyId] = useState(pack?.familyId || '')
-  const [color, setColor] = useState(pack?.color || '#F26522')
+  const [color, setColor] = useState(pack?.color || '#2C6691')
   const [productIds, setProductIds] = useState(pack?.productIds || [])
   const [requiredProductIds, setRequiredProductIds] = useState(
     pack?.requiredProductIds || pack?.productIds || [],
@@ -121,7 +121,7 @@ export function PackEditor({
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#F8FAFC]">
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white">
       {/* Scrollable Editor Content Area */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-5">
         {/* Editor Metadata Header */}

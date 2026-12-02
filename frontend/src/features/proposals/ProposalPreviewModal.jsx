@@ -13,6 +13,9 @@ import {
   ExternalLink,
 } from 'lucide-react'
 
+import { formatMoney } from '../../utils/calculationView'
+import { formatContractYears } from '../../utils/contractDuration'
+
 export function ProposalPreviewModal({
   isOpen,
   onClose,
@@ -33,7 +36,7 @@ export function ProposalPreviewModal({
     month: 'long',
     day: 'numeric',
   })
-  const repCurr = totals?.currency || proposalData?.currency || 'INR'
+  const repCurr = totals?.currency || proposalData?.currency || ''
 
   // Extract section values
   const exec = typeof sections?.executive_summary === 'object' ? sections.executive_summary : {}
@@ -77,20 +80,20 @@ export function ProposalPreviewModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="preview-modal-title"
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 md:p-6"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 md:p-6"
     >
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-150">
         {/* Modal Header */}
-        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white text-slate-900 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-orange-600 flex items-center justify-center text-white font-bold shadow-2xs">
+            <div className="w-9 h-9 rounded-lg bg-primary-600 flex items-center justify-center text-white font-bold shadow-2xs">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="preview-modal-title" className="text-base font-bold text-white leading-tight">
+              <h2 id="preview-modal-title" className="text-base font-bold text-slate-900 leading-tight">
                 Proposal Document Preview
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 Word template layout mirror · Verified against authoritative pricing snapshot
               </p>
             </div>
@@ -101,7 +104,7 @@ export function ProposalPreviewModal({
               <button
                 type="button"
                 onClick={onExportDocx}
-                className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-[12px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-400 text-white text-[12px] font-bold rounded-full flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export Word (.docx)
@@ -110,7 +113,7 @@ export function ProposalPreviewModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-1.5 text-slate-500 hover:text-primary-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
               aria-label="Close Preview"
             >
               <X className="w-5 h-5" />
@@ -145,12 +148,12 @@ export function ProposalPreviewModal({
         )}
 
         {/* Document Body (Scrollable) */}
-        <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-8 bg-[#FAFAFA]">
+        <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-8 bg-white">
           {/* Cover Page Header Card */}
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-orange-600">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-primary-600">
                   Commercial Proposal & Solution Blueprint
                 </span>
                 <h1 className="text-2xl font-black text-slate-900">{customerName}</h1>
@@ -159,7 +162,7 @@ export function ProposalPreviewModal({
                 </p>
               </div>
               <div className="text-right space-y-1">
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-800 border border-orange-200">
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-200">
                   {proposalData?.status || 'Draft Version 1.0'}
                 </span>
                 <div className="text-[11px] font-mono text-slate-500">Ref: {proposalCode}</div>
@@ -171,11 +174,11 @@ export function ProposalPreviewModal({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-[12px] pt-1">
               <div>
                 <span className="text-slate-400 uppercase tracking-wider text-[10px] font-bold">Deployment</span>
-                <div className="font-semibold text-slate-800">{proposalData?.deploymentModel || 'Cloud SaaS (Azure)'}</div>
+                <div className="font-semibold text-slate-800">{proposalData?.deploymentModel || '—'}</div>
               </div>
               <div>
                 <span className="text-slate-400 uppercase tracking-wider text-[10px] font-bold">Contract Term</span>
-                <div className="font-semibold text-slate-800">{proposalData?.contractDurationDisplay || '36 Months (3 Years)'}</div>
+                <div className="font-semibold text-slate-800">{formatContractYears(totals?.termMonths)}</div>
               </div>
               <div>
                 <span className="text-slate-400 uppercase tracking-wider text-[10px] font-bold">Licensed Headcount</span>
@@ -183,7 +186,7 @@ export function ProposalPreviewModal({
               </div>
               <div>
                 <span className="text-slate-400 uppercase tracking-wider text-[10px] font-bold">Grand Contract FCV</span>
-                <div className="font-bold font-mono text-emerald-700">{totals?.contractTotalFormatted || 'Calculated in Snapshot'}</div>
+                <div className="font-bold font-mono text-emerald-700">{totals?.contractTotal != null ? formatMoney(totals.contractTotal, totals.currency) : 'Not calculated yet'}</div>
               </div>
             </div>
           </div>
@@ -192,7 +195,7 @@ export function ProposalPreviewModal({
           <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                   01
                 </span>
                 Executive Summary
@@ -203,7 +206,7 @@ export function ProposalPreviewModal({
                   onClose()
                   onNavigateSection && onNavigateSection('executive_summary')
                 }}
-                className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
               >
                 Edit Section
               </button>
@@ -245,7 +248,7 @@ export function ProposalPreviewModal({
             <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                  <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                     02
                   </span>
                   Customer Challenges & Pain Points
@@ -256,7 +259,7 @@ export function ProposalPreviewModal({
                     onClose()
                     onNavigateSection && onNavigateSection('customer_challenges')
                   }}
-                  className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                  className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
                 >
                   Edit Section
                 </button>
@@ -272,7 +275,7 @@ export function ProposalPreviewModal({
             <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                  <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                     03
                   </span>
                   Proposed Solution & Platform Architecture
@@ -283,7 +286,7 @@ export function ProposalPreviewModal({
                     onClose()
                     onNavigateSection && onNavigateSection('proposed_solution')
                   }}
-                  className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                  className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
                 >
                   Edit Section
                 </button>
@@ -299,7 +302,7 @@ export function ProposalPreviewModal({
             <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                  <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                     04
                   </span>
                   Product Features & Module Coverage
@@ -310,7 +313,7 @@ export function ProposalPreviewModal({
                     onClose()
                     onNavigateSection && onNavigateSection('product_features')
                   }}
-                  className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                  className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
                 >
                   Edit Section
                 </button>
@@ -326,7 +329,7 @@ export function ProposalPreviewModal({
             <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                  <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                     05
                   </span>
                   Implementation Methodology (ARM)
@@ -337,7 +340,7 @@ export function ProposalPreviewModal({
                     onClose()
                     onNavigateSection && onNavigateSection('implementation_methodology')
                   }}
-                  className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                  className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
                 >
                   Edit Section
                 </button>
@@ -353,7 +356,7 @@ export function ProposalPreviewModal({
             <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                  <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                     06
                   </span>
                   Implementation Timeline & Plan
@@ -364,7 +367,7 @@ export function ProposalPreviewModal({
                     onClose()
                     onNavigateSection && onNavigateSection('implementation_plan')
                   }}
-                  className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                  className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
                 >
                   Edit Section
                 </button>
@@ -379,7 +382,7 @@ export function ProposalPreviewModal({
           <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                   02
                 </span>
                 Scope of Work & Deliverables
@@ -390,7 +393,7 @@ export function ProposalPreviewModal({
                   onClose()
                   onNavigateSection && onNavigateSection('scope_of_work')
                 }}
-                className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
               >
                 Edit Section
               </button>
@@ -437,7 +440,7 @@ export function ProposalPreviewModal({
           <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                   03
                 </span>
                 Customization & System Integrations
@@ -448,7 +451,7 @@ export function ProposalPreviewModal({
                   onClose()
                   onNavigateSection && onNavigateSection('customization_integration')
                 }}
-                className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
               >
                 Edit Section
               </button>
@@ -483,7 +486,7 @@ export function ProposalPreviewModal({
                               <td className="p-2.5 text-slate-600">{item.description}</td>
                               <td className="p-2.5 text-right font-mono font-semibold">{item.effort_days} Days</td>
                               <td className="p-2.5 text-center">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${item.chargeable ? 'bg-orange-100 text-orange-800' : 'bg-slate-100 text-slate-600'}`}>
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${item.chargeable ? 'bg-primary-100 text-primary-800' : 'bg-slate-100 text-slate-600'}`}>
                                   {item.chargeable ? 'Yes' : 'No'}
                                 </span>
                               </td>
@@ -518,7 +521,7 @@ export function ProposalPreviewModal({
                               <td className="p-2.5 text-slate-600">{item.description}</td>
                               <td className="p-2.5 text-right font-mono font-semibold">{item.effort_days} Days</td>
                               <td className="p-2.5 text-center">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${item.chargeable ? 'bg-orange-100 text-orange-800' : 'bg-slate-100 text-slate-600'}`}>
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${item.chargeable ? 'bg-primary-100 text-primary-800' : 'bg-slate-100 text-slate-600'}`}>
                                   {item.chargeable ? 'Yes' : 'No'}
                                 </span>
                               </td>
@@ -537,7 +540,7 @@ export function ProposalPreviewModal({
           <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                   04
                 </span>
                 Terms & Conditions & Payment Milestones
@@ -548,7 +551,7 @@ export function ProposalPreviewModal({
                   onClose()
                   onNavigateSection && onNavigateSection('terms_conditions')
                 }}
-                className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
               >
                 Edit Section
               </button>
@@ -626,7 +629,7 @@ export function ProposalPreviewModal({
           <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 text-[11px] flex items-center justify-center font-bold">
+                <span className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 text-[11px] flex items-center justify-center font-bold">
                   05
                 </span>
                 Annexure 1 – Product Fitment Document
@@ -637,7 +640,7 @@ export function ProposalPreviewModal({
                   onClose()
                   onNavigateSection && onNavigateSection('fitment_document')
                 }}
-                className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 cursor-pointer"
               >
                 Edit Section
               </button>
@@ -668,7 +671,7 @@ export function ProposalPreviewModal({
               {attachments.length > 0 && (
                 <div className="pt-2">
                   <h4 className="font-bold text-slate-900 text-[12px] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <Paperclip className="w-3.5 h-3.5 text-orange-600" />
+                    <Paperclip className="w-3.5 h-3.5 text-primary-600" />
                     Attached Fitment Documentation ({attachments.length})
                   </h4>
                   <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg bg-slate-50">

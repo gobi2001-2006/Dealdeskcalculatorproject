@@ -64,7 +64,7 @@ export function SummaryStrip({
                   {item.label}
                 </span>
                 {item.badge && (
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider bg-orange-100 text-orange-800 border border-orange-200 shrink-0">
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider bg-primary-100 text-primary-800 border border-primary-200 shrink-0">
                     {item.badge}
                   </span>
                 )}

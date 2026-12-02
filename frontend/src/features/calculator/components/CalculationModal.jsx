@@ -49,23 +49,23 @@ export function CalculationModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="calculation-modal-title"
     >
       <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-3xl w-full overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="bg-[#0B1528] text-white px-6 py-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div className="bg-white text-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-200 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-orange-400">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-primary-600">
               <Calculator className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 id="calculation-modal-title" className="text-[16px] font-bold text-white tracking-wide">
+              <h2 id="calculation-modal-title" className="text-[16px] font-bold text-slate-900 tracking-wide">
                 Commercial Calculation Breakdown
               </h2>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[11px] text-slate-500">
                 {isBase
                   ? 'Base pricing from the rate cards: no discounts applied, nothing saved as a snapshot.'
                   : 'Itemized pricing and calculation summary.'}
@@ -75,7 +75,7 @@ export function CalculationModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="p-1 rounded-lg text-slate-500 hover:text-primary-600 hover:bg-slate-100 cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -86,7 +86,7 @@ export function CalculationModal({
         <div className="p-6 overflow-y-auto space-y-4 flex-1">
           {isLoading ? (
             <div className="py-12 text-center space-y-3">
-              <RefreshCw className="w-8 h-8 text-orange-600 animate-spin mx-auto" aria-hidden="true" />
+              <RefreshCw className="w-8 h-8 text-primary-600 animate-spin mx-auto" aria-hidden="true" />
               <div className="text-[13px] font-semibold text-slate-800">
                 Calculating pricing...
               </div>
@@ -120,25 +120,25 @@ export function CalculationModal({
           ) : isSuccess ? (
             <div className="space-y-4">
               {/* Grand Total Hero Box */}
-              <div className="p-5 rounded-xl bg-gradient-to-r from-[#0B1528] to-[#1E293B] text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-md">
+              <div className="p-5 rounded-xl bg-primary-600 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-md">
                 <div>
                   {/* Base results (Proposal Configurator) show undiscounted pricing only; saved results
                       (Proposal Summary) show the net figures, with the base total alongside. */}
-                  <div className="text-[11px] font-semibold tracking-wider text-orange-400 uppercase" data-testid="fcv-label">
+                  <div className="text-[11px] font-semibold tracking-wider text-secondary uppercase" data-testid="fcv-label">
                     Full Contract Value ({totals.currency}, {formatContractYears(totals.termMonths)}){isBase ? '' : ' — net'}
                   </div>
                   <div className="text-[22px] sm:text-[28px] font-black font-mono tracking-tight mt-0.5" data-testid="fcv-value">
                     {formatMoney(isBase ? totals.baseContractTotal ?? totals.contractTotal : totals.contractTotal, totals.currency)}
                   </div>
-                  <div className="text-[11px] text-orange-200 font-mono mt-0.5" data-testid="year1-value">
+                  <div className="text-[11px] text-primary-200 font-mono mt-0.5" data-testid="year1-value">
                     Year 1 (annual subscription + one-time services): {formatMoney(isBase ? totals.baseAnnualTotal ?? totals.annualTotal : totals.annualTotal, totals.currency)}
                   </div>
                   {!isBase && totals.baseContractTotal != null && (
-                    <div className="text-[11px] text-slate-300 font-mono mt-0.5">
+                    <div className="text-[11px] text-white/85 font-mono mt-0.5">
                       Before discounts: {formatMoney(totals.baseContractTotal, totals.currency)} (Year 1 {formatMoney(totals.baseAnnualTotal, totals.currency)})
                     </div>
                   )}
-                  <div className="text-[11px] text-slate-300 mt-1 flex items-center gap-2">
+                  <div className="text-[11px] text-white/85 mt-1 flex items-center gap-2">
                     <span>{calcData.snapshot_id ? `Snapshot #${calcData.snapshot_id}` : 'Preview — not saved as a snapshot'}</span>
                     <span>•</span>
                     <span>Version {calcData.version_no}</span>
@@ -148,8 +148,8 @@ export function CalculationModal({
                 </div>
 
                 <div className="flex items-center gap-2 sm:self-center">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-secondary border border-white/25">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
                     <span>{isBase ? 'Base pricing — before discounts' : 'Saved snapshot — discounts applied'}</span>
                   </span>
                 </div>
@@ -161,7 +161,7 @@ export function CalculationModal({
               {products.length > 0 ? (
                 <div className="space-y-3">
                   <div className="text-[14px] sm:text-[15px] font-bold text-slate-900 flex items-center gap-1.5">
-                    <Layers className="w-4 h-4 text-orange-600" aria-hidden="true" />
+                    <Layers className="w-4 h-4 text-primary-600" aria-hidden="true" />
                     <span>Product & Module Consolidated Results ({products.length})</span>
                   </div>
 
@@ -179,7 +179,7 @@ export function CalculationModal({
                             ({prod.product_code})
                           </span>
                           {prod.country_name && (
-                            <span className="ml-2 px-2 py-0.5 rounded bg-orange-50 border border-orange-200 text-[10px] font-semibold text-orange-800">
+                            <span className="ml-2 px-2 py-0.5 rounded bg-primary-50 border border-primary-200 text-[10px] font-semibold text-primary-800">
                               {prod.country_name}
                             </span>
                           )}
@@ -290,7 +290,7 @@ export function CalculationModal({
               <button
                 type="button"
                 onClick={onRetryCalculation}
-                className="px-4 py-2 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs cursor-pointer"
+                className="px-4 py-2 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs cursor-pointer"
               >
                 Retry Calculation
               </button>

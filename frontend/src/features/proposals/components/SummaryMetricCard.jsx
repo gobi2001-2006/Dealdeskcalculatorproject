@@ -10,10 +10,10 @@ export function SummaryMetricCard({
   const colorStyles = {
     orange: {
       card: isGrandTotal
-        ? 'bg-[#0B1528] text-white border-orange-500/40'
+        ? 'bg-primary-600 text-white border-primary-600'
         : 'bg-white border-slate-200',
-      iconBox: 'bg-orange-100 text-orange-700',
-      value: isGrandTotal ? 'text-orange-400 font-bold' : 'text-slate-900',
+      iconBox: 'bg-primary-100 text-primary-700',
+      value: isGrandTotal ? 'text-white font-bold' : 'text-slate-900',
     },
     blue: {
       card: 'bg-white border-slate-200',
@@ -47,11 +47,11 @@ export function SummaryMetricCard({
     >
       <div className="flex items-start justify-between gap-2 pb-2">
         <div>
-          <span className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block">
+          <span className="text-[11px] uppercase font-bold tracking-wider opacity-80 block">
             {title}
           </span>
           {currencyCode && (
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[10px] font-mono opacity-80">
               ({currencyCode})
             </span>
           )}
@@ -73,7 +73,7 @@ export function SummaryMetricCard({
           {value}
         </div>
         {subtitle && (
-          <p className="text-[11px] text-slate-500 mt-1 truncate">
+          <p className="text-[11px] opacity-80 mt-1 truncate">
             {subtitle}
           </p>
         )}

@@ -185,7 +185,7 @@ export function RateCardRegistryTable({
       <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center font-bold">
               <Database className="w-4 h-4" />
             </div>
             <div>
@@ -225,7 +225,7 @@ export function RateCardRegistryTable({
               placeholder="Search product, pack, code..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-[13px] border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500 font-medium"
+              className="w-full pl-9 pr-3 py-1.5 text-[13px] border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
             />
             {searchTerm && (
               <button
@@ -244,7 +244,7 @@ export function RateCardRegistryTable({
               aria-label="Filter by Country"
               value={filterCountry}
               onChange={(e) => setFilterCountry(e.target.value)}
-              className="w-full px-3 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-orange-500 cursor-pointer font-medium"
+              className="w-full px-3 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer font-medium"
             >
               <option value="all">All Countries ({countries.length})</option>
               {countries.map((c) => (
@@ -261,7 +261,7 @@ export function RateCardRegistryTable({
               aria-label="Filter by Deployment"
               value={filterDeployment}
               onChange={(e) => setFilterDeployment(e.target.value)}
-              className="w-full px-3 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-orange-500 cursor-pointer font-medium"
+              className="w-full px-3 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer font-medium"
             >
               <option value="all">All Deployments</option>
               {deploymentModels.map((d) => (
@@ -278,7 +278,7 @@ export function RateCardRegistryTable({
               aria-label="Filter by Pricing Model"
               value={filterPricingModel}
               onChange={(e) => setFilterPricingModel(e.target.value)}
-              className="w-full px-3 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-orange-500 cursor-pointer font-medium"
+              className="w-full px-3 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer font-medium"
             >
               <option value="all">All Pricing Models</option>
               {pricingModels.map((pm) => (
@@ -295,7 +295,7 @@ export function RateCardRegistryTable({
               aria-label="Filter by Customer Tier"
               value={filterTier}
               onChange={(e) => setFilterTier(e.target.value)}
-              className="w-full px-3 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-orange-500 cursor-pointer font-medium"
+              className="w-full px-3 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer font-medium"
             >
               <option value="all">All Tiers ({pricingTiers.length})</option>
               {pricingTiers.map((t) => (
@@ -335,7 +335,7 @@ export function RateCardRegistryTable({
                     <tr
                       key={row.id}
                       className={`hover:bg-slate-50/80 transition-colors ${
-                        isEditing ? 'bg-orange-50/30' : ''
+                        isEditing ? 'bg-primary-50/30' : ''
                       }`}
                     >
                       {/* 1. Target Name & Code */}
@@ -344,7 +344,7 @@ export function RateCardRegistryTable({
                           <span
                             className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${
                               row.targetType === 'Pack'
-                                ? 'bg-orange-100 text-orange-800'
+                                ? 'bg-primary-100 text-primary-800'
                                 : 'bg-indigo-100 text-indigo-800'
                             }`}
                           >
@@ -411,7 +411,7 @@ export function RateCardRegistryTable({
                               setEditValues((prev) => ({ ...prev, fixed_fee: e.target.value }))
                             }
                             placeholder="—"
-                            className="w-24 px-2 py-1 text-right font-mono text-[12px] sm:text-[13px] border border-orange-400 rounded bg-white"
+                            className="w-24 px-2 py-1 text-right font-mono text-[12px] sm:text-[13px] border border-primary-400 rounded bg-white"
                           />
                         ) : row.fixedFee != null ? (
                           <span className="text-amber-800 font-semibold text-[12px] sm:text-[13px]">
@@ -437,7 +437,7 @@ export function RateCardRegistryTable({
                               setEditValues((prev) => ({ ...prev, unit_rate: e.target.value }))
                             }
                             placeholder="—"
-                            className="w-24 px-2 py-1 text-right font-mono text-[12px] sm:text-[13px] border border-orange-400 rounded bg-white"
+                            className="w-24 px-2 py-1 text-right font-mono text-[12px] sm:text-[13px] border border-primary-400 rounded bg-white"
                           />
                         ) : row.unitRate != null ? (
                           <span className="text-emerald-800 font-bold text-[12px] sm:text-[13px]">

@@ -130,7 +130,7 @@ describe('Masters Main Navigation & Secondary Tabs', () => {
     const topNav = screen.getByRole('navigation', { name: /Catalogue Top Navigation/i })
     const mastersLink = within(topNav).getByRole('link', { name: 'Masters' })
     expect(mastersLink).toHaveAttribute('aria-current', 'page')
-    expect(mastersLink.className).toContain('border-emerald-500')
+    expect(mastersLink.className).toContain('border-secondary')
   })
 
   it('displays the three secondary navigation tabs when Masters is active', async () => {
@@ -144,7 +144,7 @@ describe('Masters Main Navigation & Secondary Tabs', () => {
     // Product Catalog tab is active
     const productCatalogTab = within(topNav).getByRole('link', { name: 'Product Catalog' })
     expect(productCatalogTab).toHaveAttribute('aria-current', 'page')
-    expect(productCatalogTab.className).toContain('border-orange-500')
+    expect(productCatalogTab.className).toContain('border-secondary')
   })
 
   it('navigates to Pack Builder when clicking the Pack Builder secondary tab', async () => {

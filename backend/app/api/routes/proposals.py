@@ -19,10 +19,18 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.services.permission_service import get_acting_user_id, require_permission
+from app.models.proposals import Proposal
+from app.services.permission_service import (
+    any_admin_assigned,
+    get_acting_user_id,
+    require_any_permission,
+    require_permission,
+    user_permissions,
+)
 from app.schemas.proposals import (
     BasePricingRequest,
     CalculationRequest,
@@ -81,9 +89,51 @@ router = APIRouter()
 
 view_perm = require_permission("proposal.view", allow_bootstrap=True)
 edit_config_perm = require_permission("proposal.edit_configurator", allow_bootstrap=True)
+edit_pricing_perm = require_any_permission(
+    "proposal.edit_configurator", "proposal.edit_discounts", allow_bootstrap=True
+)
 edit_content_perm = require_permission("proposal.edit_content", allow_bootstrap=True)
 submit_perm = require_permission("proposal.submit", allow_bootstrap=True)
 history_perm = require_permission("approval.view_history", allow_bootstrap=True)
+
+# Fields saved by the Pricing & Discounts page ("Enter / change discounts"); everything else on a
+# line or country block belongs to "Edit configurator & pricing".
+_DISCOUNT_FIELDS = {
+    "discount_pct",
+    "subscription_discount_pct",
+    "subscription_discount_reason",
+    "service_discount_pct",
+    "service_discount_reason",
+}
+
+
+def _check_pricing_fields(db: Session, user_id: Optional[int], payload: BaseModel) -> None:
+    """Discount fields need 'proposal.edit_discounts', other fields 'proposal.edit_configurator'."""
+    if user_id is None or not any_admin_assigned(db):
+        return  # bootstrap mode (no Admin assigned yet)
+    fields = payload.model_fields_set
+    held = user_permissions(db, user_id)
+    needed = []
+    if fields & _DISCOUNT_FIELDS:
+        needed.append("proposal.edit_discounts")
+    if fields - _DISCOUNT_FIELDS:
+        needed.append("proposal.edit_configurator")
+    for permission in needed:
+        if permission not in held:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"You do not have the '{permission}' permission.",
+            )
+
+
+def _require_draft(db: Session, proposal_id: int, action: str) -> None:
+    """Approvers decide on the latest snapshot, so it must not change once a proposal is submitted."""
+    proposal = db.get(Proposal, proposal_id)
+    if proposal is not None and proposal.status != "draft":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot {action} a proposal in '{proposal.status}' status; must be draft",
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -139,7 +189,8 @@ def create_proposal_endpoint(
     payload: ProposalCreate,
 ):
     try:
-        if payload.created_by_user_id is None and user_id is not None:
+        # The creator is always the signed-in user: the self-approval check relies on it.
+        if user_id is not None:
             payload.created_by_user_id = user_id
         return create_proposal(db=db, data=payload)
     except DealNotFoundError as exc:
@@ -195,6 +246,16 @@ def update_proposal_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Proposal with id {proposal_id} not found",
         )
+    if user_id is not None:
+        # Status moves only through submit / decision / recall, and the creator is fixed: changing
+        # either here would bypass the approval route or the self-approval check.
+        for field in ("status", "created_by_user_id"):
+            if field in payload.model_fields_set and getattr(payload, field) != getattr(proposal, field):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"'{field}' cannot be changed directly; use the approval workflow.",
+                )
+        _require_draft(db, proposal_id, "update")
     try:
         return update_proposal(db=db, proposal=proposal, data=payload)
     except DealNotFoundError as exc:
@@ -291,10 +352,11 @@ def update_proposal_line_item_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     line_item_id: int = Path(..., gt=0),
-    user_id: Optional[int] = Depends(edit_config_perm),
+    user_id: Optional[int] = Depends(edit_pricing_perm),
     db: Session = Depends(get_db),
     payload: ProposalLineItemUpdate,
 ):
+    _check_pricing_fields(db, user_id, payload)
     try:
         return update_proposal_line_item(
             db=db,
@@ -397,10 +459,11 @@ def update_proposal_country_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     proposal_country_id: int = Path(..., gt=0),
-    user_id: Optional[int] = Depends(edit_config_perm),
+    user_id: Optional[int] = Depends(edit_pricing_perm),
     db: Session = Depends(get_db),
     payload: ProposalCountryUpdate,
 ):
+    _check_pricing_fields(db, user_id, payload)
     try:
         return update_proposal_country(
             db=db, proposal_id=proposal_id, proposal_country_id=proposal_country_id, data=payload
@@ -436,10 +499,11 @@ def update_proposal_service_line_endpoint(
     *,
     proposal_id: int = Path(..., gt=0),
     service_line_id: int = Path(..., gt=0),
-    user_id: Optional[int] = Depends(edit_config_perm),
+    user_id: Optional[int] = Depends(edit_pricing_perm),
     db: Session = Depends(get_db),
     payload: ProposalServiceLineUpdate,
 ):
+    _check_pricing_fields(db, user_id, payload)
     try:
         return update_proposal_service_line(
             db=db, proposal_id=proposal_id, service_line_id=service_line_id, data=payload
@@ -532,11 +596,12 @@ def _run_pricing(call):
 def calculate_proposal_endpoint(
     *,
     proposal_id: int = Path(..., gt=0, description="Proposal primary key"),
-    user_id: Optional[int] = Depends(view_perm),
+    user_id: Optional[int] = Depends(edit_pricing_perm),
     db: Session = Depends(get_db),
     payload: CalculationRequest,
 ):
     """POST /api/proposals/{proposal_id}/calculate"""
+    _require_draft(db, proposal_id, "recalculate")
     engine = PricingCalculationEngine(db=db)
     return _run_pricing(lambda: engine.calculate_proposal(
         proposal_id=proposal_id,
@@ -544,7 +609,7 @@ def calculate_proposal_endpoint(
         product_discounts=payload.product_subscription_discounts or {},
         product_service_discounts=payload.product_service_discounts or {},
         default_hours_per_day=payload.default_hours_per_day,
-        user_id=payload.calculated_by_user_id or user_id,
+        user_id=user_id or payload.calculated_by_user_id,
         contract_term_months=payload.contract_term_months,
     ))
 
@@ -764,7 +829,9 @@ def update_proposal_content_endpoint(
     )
     try:
         sections = payload.get("sections", payload)
-        return upsert_proposal_content_sections(proposal_id=proposal_id, sections=sections, db=db)
+        return upsert_proposal_content_sections(
+            proposal_id=proposal_id, sections=sections, db=db, actor_user_id=user_id
+        )
     except ProposalWorkflowError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except Exception as exc:
@@ -1080,24 +1147,16 @@ def recall_proposal_endpoint(
     from app.services.permission_service import PermissionDenied
     from app.services.proposal_workflow_service import (
         ProposalWorkflowError,
-        assert_can_submit,
-        get_proposal,
+        assert_can_recall,
         recall_proposal_submission,
     )
     try:
-        assert_can_submit(proposal_id, header_user_id, db)
+        assert_can_recall(proposal_id, header_user_id, db)
     except PermissionDenied as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
 
-    target_prop = get_proposal(db=db, proposal_id=proposal_id)
-    if target_prop is not None and target_prop.created_by_user_id is not None:
-        if target_prop.created_by_user_id != header_user_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the proposal submitter can recall this proposal.",
-            )
     try:
-        reason = payload.get("reason", "Recalled by author")
+        reason = payload.get("reason")
         acting_user_id = header_user_id
         return recall_proposal_submission(
             proposal_id=proposal_id,

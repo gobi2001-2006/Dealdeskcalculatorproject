@@ -73,14 +73,14 @@ export function ServiceLinesSection({
     `w-full h-10 px-3.5 text-[14px] rounded-lg border bg-white text-slate-900 focus:outline-none transition-colors ${
       hasError
         ? 'border-rose-400 focus:ring-2 focus:ring-rose-200'
-        : 'border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-100'
+        : 'border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100'
     }`
 
   return (
     <div className="mt-4 pt-4 border-t border-slate-200">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
-          <Briefcase className="w-4 h-4 text-orange-600" aria-hidden="true" />
+          <Briefcase className="w-4 h-4 text-primary-600" aria-hidden="true" />
           <h4 className="text-[14px] sm:text-[15px] font-bold text-slate-900 tracking-tight">
             Professional Service Lines ({countryName || 'no country selected'})
           </h4>
@@ -94,7 +94,7 @@ export function ServiceLinesSection({
           }}
           disabled={serviceRates.length === 0}
           title={serviceRates.length === 0 ? 'No saved service rates for this country' : undefined}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold rounded-lg bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200 transition-colors focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] sm:text-[13px] font-semibold rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 border border-primary-200 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Add Service Line</span>
@@ -108,16 +108,16 @@ export function ServiceLinesSection({
       )}
 
       {isAddingLine && (
-        <div className="p-4 rounded-xl bg-orange-50/50 border border-orange-200/80 mb-4 space-y-3.5 shadow-2xs">
-          <div className="flex items-center justify-between pb-2 border-b border-orange-200/60">
+        <div className="p-4 rounded-xl bg-primary-50/50 border border-primary-200/80 mb-4 space-y-3.5 shadow-2xs">
+          <div className="flex items-center justify-between pb-2 border-b border-primary-200/60">
             <span className="text-[13px] font-bold text-slate-900 flex items-center gap-1.5">
-              <Plus className="w-4 h-4 text-orange-600" aria-hidden="true" />
+              <Plus className="w-4 h-4 text-primary-600" aria-hidden="true" />
               <span>Configure New Service Line</span>
             </span>
             <button
               type="button"
               onClick={() => setIsAddingLine(false)}
-              className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-orange-100/60 transition-colors"
+              className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-primary-100/60 transition-colors"
               aria-label="Cancel adding service line"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -201,7 +201,7 @@ export function ServiceLinesSection({
             <button
               type="button"
               onClick={handleSaveNewLine}
-              className="px-4 py-2 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors"
+              className="px-4 py-2 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors"
             >
               Add Line
             </button>
@@ -238,7 +238,7 @@ export function ServiceLinesSection({
                             aria-label="Service role"
                             value={srv.roleName}
                             onChange={(e) => handleUpdateLineField(srv.id, 'roleName', e.target.value)}
-                            className="w-full h-9 px-3 text-[13px] sm:text-[14px] rounded border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500"
+                            className="w-full h-9 px-3 text-[13px] sm:text-[14px] rounded border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-primary-500"
                           />
                         ) : (
                           <span className="font-semibold text-slate-900 text-[13px]">{srv.roleName}</span>
@@ -253,7 +253,7 @@ export function ServiceLinesSection({
                             aria-label="Effort in man-days"
                             value={srv.hoursOrDays}
                             onChange={(e) => handleUpdateLineField(srv.id, 'hoursOrDays', e.target.value)}
-                            className="w-24 h-9 px-2.5 text-[13px] sm:text-[14px] text-center rounded border border-slate-300 bg-white text-slate-900 font-mono mx-auto focus:outline-none focus:border-orange-500"
+                            className="w-24 h-9 px-2.5 text-[13px] sm:text-[14px] text-center rounded border border-slate-300 bg-white text-slate-900 font-mono mx-auto focus:outline-none focus:border-primary-500"
                           />
                         ) : (
                           <span className="font-mono text-slate-800 font-medium text-[12px]">{srv.hoursOrDays} days</span>

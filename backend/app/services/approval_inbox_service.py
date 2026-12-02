@@ -18,9 +18,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalogue import PackVersion
-from app.models.governance import AuditLog, User
+from app.models.governance import User
 from app.models.proposals import CalculationSnapshot, Proposal, ProposalCountry, ProposalLineItem, ProposalVersion
-from app.services.notification_service import proposal_region
+from app.services.notification_service import proposal_region, proposal_regions
 from app.services.permission_service import user_permissions
 from app.services.proposal_workflow_service import (
     ProposalWorkflowError,
@@ -32,33 +32,19 @@ from app.services.proposal_workflow_service import (
     _stage_label,
     _stage_role_display,
     decide_problem,
+    headed_regions,
     get_latest_version,
+    latest_submissions,
     open_stage_by_version,
+    recall_problem,
+    submitter_id,
 )
 
 BUCKETS = ("awaiting_me", "in_progress", "completed", "all")
 IN_PROGRESS_STATUSES = ("submitted",)
 COMPLETED_STATUSES = ("approved", "rejected")
+RECALLABLE_STATUSES = ("submitted", "rejected")
 NO_STAGES_ISSUE = "No approval stages are configured (Admin → Approval Workflow)."
-
-
-def _submitted_at(db: Session, proposal_ids: List[int]) -> Dict[int, str]:
-    if not proposal_ids:
-        return {}
-    rows = db.execute(
-        select(AuditLog.entity_id, AuditLog.occurred_at)
-        .where(
-            AuditLog.entity_type == "proposals",
-            AuditLog.action == "PROPOSAL_SUBMITTED_FOR_APPROVAL",
-            AuditLog.entity_id.in_([str(i) for i in proposal_ids]),
-        )
-        .order_by(AuditLog.occurred_at)
-    ).all()
-    latest: Dict[int, str] = {}
-    for entity_id, occurred_at in rows:  # ordered, so the last one wins
-        if occurred_at is not None:
-            latest[int(entity_id)] = occurred_at.isoformat()
-    return latest
 
 
 def _latest_snapshots(db: Session, version_ids: List[int]) -> Dict[int, CalculationSnapshot]:
@@ -78,12 +64,14 @@ class _Viewer:
     def __init__(self, db: Session, user_id: Optional[int]):
         self.user = db.get(User, user_id) if user_id is not None else None
         self.permissions = user_permissions(db, user_id) if self.user is not None else set()
+        self.headed_regions = headed_regions(db, user_id) if self.user is not None else frozenset()
 
-    def can_decide(self, approval, stage, region: Optional[str], created_by_user_id: Optional[int] = None) -> bool:
+    def can_decide(self, approval, stage, region: Optional[str], submitted_by_user_id: Optional[int] = None) -> bool:
         if self.user is None or approval is None:
             return False
         return decide_problem(approval=approval, stage=stage, region=region, user=self.user,
-                              permissions=self.permissions, role_codes=[], created_by_user_id=created_by_user_id) is None
+                              permissions=self.permissions, role_codes=[], submitted_by_user_id=submitted_by_user_id,
+                              headed_regions=self.headed_regions) is None
 
 
 def list_inbox(db: Session, user_id: Optional[int]) -> Dict[str, Any]:
@@ -112,7 +100,7 @@ def list_inbox(db: Session, user_id: Optional[int]) -> Dict[str, Any]:
 
     version_ids = [v.id for v in versions.values()]
     snapshots = _latest_snapshots(db, version_ids)
-    submitted = _submitted_at(db, list(versions))
+    submissions = latest_submissions(db, list(versions))
     stages = _active_workflow_stages(db)
     open_stages = open_stage_by_version(
         db, [versions[p.id].id for p in proposals if p.id in versions and p.status in IN_PROGRESS_STATUSES], stages
@@ -123,6 +111,7 @@ def list_inbox(db: Session, user_id: Optional[int]) -> Dict[str, Any]:
     test_effective = bool(approval_options(db).get("test_effective_discount", False))
     resolve_assignee = _assignee_resolver(db) if open_stages else None
     viewer = _Viewer(db, user_id)
+    regions = proposal_regions(db, proposals)
 
     items = []
     for proposal in proposals:
@@ -131,9 +120,10 @@ def list_inbox(db: Session, user_id: Optional[int]) -> Dict[str, Any]:
             continue
         metrics = _route_metrics(proposal, version, db, snapshot=snapshots.get(version.id),
                                  ceilings=ceilings, test_effective=test_effective)
-        region = proposal_region(proposal)
+        region = regions[proposal.id]
         approval, stage = open_stages.get(version.id, (None, None))
         owner = proposal.created_by_user
+        submitted_at = submissions.get(proposal.id, (None, None))[0]
         items.append({
             "proposal_id": proposal.id,
             "proposal_code": proposal.code,
@@ -158,9 +148,10 @@ def list_inbox(db: Session, user_id: Optional[int]) -> Dict[str, Any]:
                 if stage is not None
                 else None
             ),
-            "awaiting_me": stage is not None and viewer.can_decide(approval, stage, region, proposal.created_by_user_id),
+            "awaiting_me": stage is not None and viewer.can_decide(
+                approval, stage, region, submitter_id(proposal, submissions)),
             "created_at": proposal.created_at.isoformat() if proposal.created_at else None,
-            "submitted_at": submitted.get(proposal.id),
+            "submitted_at": submitted_at.isoformat() if submitted_at else None,
             "configuration_issues": ([] if stages else [NO_STAGES_ISSUE]) + metrics["configuration_issues"],
         })
 
@@ -174,20 +165,28 @@ def list_inbox(db: Session, user_id: Optional[int]) -> Dict[str, Any]:
 
 
 def can_decide_stage(db: Session, proposal_id: int, user_id: Optional[int]) -> Dict[str, Any]:
-    """For the detail view: the open stage and whether this user may decide it (server truth).
+    """For the detail view: the open stage, whether this user may decide it or recall the proposal (server truth).
     Does not build the full route (that is GET /approval-route)."""
     proposal = db.get(Proposal, proposal_id)
     if proposal is None:
         raise ProposalWorkflowError(f"Proposal {proposal_id} not found.")
+    submissions = latest_submissions(db, [proposal_id])
+    viewer = _Viewer(db, user_id)
+    nothing_open = {
+        "approval_id": None, "stage_label": None, "can_decide": False,
+        "can_recall": proposal.status in RECALLABLE_STATUSES and "proposal.submit" in viewer.permissions
+        and recall_problem(proposal, user_id, submissions) is None,
+    }
     if proposal.status not in IN_PROGRESS_STATUSES:
-        return {"approval_id": None, "stage_label": None, "can_decide": False}
+        return nothing_open
     version = get_latest_version(proposal)
     approval, stage = open_stage_by_version(db, [version.id], _active_workflow_stages(db)).get(version.id, (None, None))
     if stage is None:
-        return {"approval_id": None, "stage_label": None, "can_decide": False}
+        return nothing_open
     region = proposal_region(proposal) if stage.routing == "regional" else None
     return {
+        **nothing_open,
         "approval_id": approval.id,
         "stage_label": _stage_label(stage),
-        "can_decide": _Viewer(db, user_id).can_decide(approval, stage, region, proposal.created_by_user_id),
+        "can_decide": viewer.can_decide(approval, stage, region, submitter_id(proposal, submissions)),
     }

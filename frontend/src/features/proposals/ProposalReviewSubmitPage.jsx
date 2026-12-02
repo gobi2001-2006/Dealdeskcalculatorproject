@@ -72,6 +72,8 @@ export function ProposalReviewSubmitPage() {
   const [activityLogs, setActivityLogs] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
+  // A refused action (submit, recall, decision): { title, message }. Not a loading problem.
+  const [actionError, setActionError] = useState(null)
 
   // Sync when URL query parameter updates
   useEffect(() => {
@@ -134,7 +136,6 @@ export function ProposalReviewSubmitPage() {
 
   // Submission form state
   const [approverNotes, setApproverNotes] = useState('')
-  const [notifyApprovers, setNotifyApprovers] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submissionSuccess, setSubmissionSuccess] = useState(null)
 
@@ -165,6 +166,11 @@ export function ProposalReviewSubmitPage() {
       if (readinessRes.status === 'rejected') throw readinessRes.reason
 
       setReadiness(readinessRes.value)
+      // Keep the shared status current, so the other steps lock or unlock after submit and recall.
+      const versionStatus = readinessRes.value?.status
+      if (versionStatus && typeof setClientInfo === 'function') {
+        setClientInfo((prev) => ({ ...prev, status: versionStatus === 'under_review' ? 'submitted' : versionStatus }))
+      }
       setApprovalRoute(routeRes.status === 'fulfilled' ? routeRes.value : null)
       setRouteError(
         routeRes.status === 'rejected'
@@ -178,7 +184,7 @@ export function ProposalReviewSubmitPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [proposalId])
+  }, [proposalId, setClientInfo])
 
   useEffect(() => {
     loadData()
@@ -188,11 +194,10 @@ export function ProposalReviewSubmitPage() {
   const handleSubmit = async () => {
     if (!proposalId) return
     setIsSubmitting(true)
-    setError(null)
+    setActionError(null)
 
     try {
       const res = await submitProposalForApproval(proposalId, {
-        actingUserId: 1,
         notes: approverNotes,
       })
 
@@ -201,9 +206,9 @@ export function ProposalReviewSubmitPage() {
     } catch (err) {
       const detail = err.response?.data?.detail
       if (typeof detail === 'object' && detail?.missing_items) {
-        setError(`Cannot submit proposal. Incomplete items: ${detail.missing_items.join(', ')}`)
+        setActionError({ title: 'The proposal was not submitted', message: `Incomplete items: ${detail.missing_items.join(', ')}` })
       } else {
-        setError(typeof detail === 'string' ? detail : err.message || 'Submission failed.')
+        setActionError({ title: 'The proposal was not submitted', message: typeof detail === 'string' ? detail : err.message })
       }
     } finally {
       setIsSubmitting(false)
@@ -213,22 +218,31 @@ export function ProposalReviewSubmitPage() {
   // Handle recall action
   const handleRecall = async () => {
     if (!proposalId) return
-    if (!window.confirm('Are you sure you want to recall this proposal back to draft status?')) {
+    const isReturned = readiness?.status === 'rejected'
+    if (
+      !window.confirm(
+        isReturned
+          ? 'Reopen this returned proposal as a draft so it can be changed and submitted again?'
+          : 'Are you sure you want to recall this proposal back to draft status?',
+      )
+    ) {
       return
     }
 
     setIsRecalling(true)
-    setError(null)
+    setActionError(null)
 
     try {
       await recallProposalSubmission(proposalId, {
-        reason: 'Recalled by author from governance review',
-        actingUserId: 1,
+        reason: isReturned ? 'Reopened for changes after return' : 'Recalled to draft',
       })
       setSubmissionSuccess(null)
       await loadData()
     } catch (err) {
-      setError(err.response?.data?.detail || err.message || 'Recall failed.')
+      setActionError({
+        title: isReturned ? 'The proposal was not reopened' : 'The proposal was not recalled',
+        message: err.response?.data?.detail || err.message,
+      })
     } finally {
       setIsRecalling(false)
     }
@@ -238,7 +252,7 @@ export function ProposalReviewSubmitPage() {
   const handleDecide = async (decision, notes) => {
     if (!myAction?.approval_id || !proposalId) return
     setIsProcessingDecision(true)
-    setError(null)
+    setActionError(null)
     setDecisionNotice('')
 
     try {
@@ -249,7 +263,7 @@ export function ProposalReviewSubmitPage() {
       setDecisionNotice(decision === 'approved' ? 'Stage approved successfully.' : 'Proposal returned to Sales.')
       await loadData()
     } catch (err) {
-      setError(err.response?.data?.detail || err.message || 'Approval action failed.')
+      setActionError({ title: 'The decision was not recorded', message: err.response?.data?.detail || err.message })
     } finally {
       setIsProcessingDecision(false)
     }
@@ -263,11 +277,19 @@ export function ProposalReviewSubmitPage() {
     Boolean(submissionSuccess)
 
   // Format currency helpers
-  const currency = readiness?.commercials?.currency || readiness?.currency || 'USD'
+  const currency = readiness?.commercials?.currency || readiness?.currency || ''
   const netTotal = readiness?.commercials?.net_total ?? 0
   const grossTotal = readiness?.commercials?.gross_total ?? 0
   const effectiveDiscount = readiness?.commercials?.effective_discount_pct ?? 0
   const discountBreachesCount = readiness?.commercials?.discount_breaches_count ?? 0
+  // Without a ceiling there is nothing to compare with, so "compliant" would be untrue.
+  const policyLabel = (level) =>
+    level.is_breached ? 'Breached' : level.ceiling_pct == null ? 'Not checked' : 'Compliant'
+  const ceilingsMissing =
+    discountBreachesCount === 0 &&
+    [readiness?.discount_policy?.line_level, readiness?.discount_policy?.proposal_level].some(
+      (level) => level && level.ceiling_pct == null
+    )
 
   const formatAmount = (amt) => {
     if (amt === null || amt === undefined) return '0.00'
@@ -278,16 +300,16 @@ export function ProposalReviewSubmitPage() {
   }
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[#F8FAFC] text-slate-800 font-sans">
+    <div className="h-full flex flex-col overflow-hidden bg-white text-slate-800 font-sans">
       <CatalogueTopNav activeSection="review" />
 
-      <div className="flex-1 overflow-y-auto min-h-0 bg-[#F8FAFC]">
+      <div className="flex-1 overflow-y-auto min-h-0 bg-white">
         <main className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-24">
           {/* Top Header Card */}
           <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <div className="text-[11px] uppercase tracking-wider font-bold text-orange-600">
+                <div className="text-[11px] uppercase tracking-wider font-bold text-primary-600">
                   Step 6 of 6 · Governance Review
                 </div>
                 <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
@@ -304,7 +326,7 @@ export function ProposalReviewSubmitPage() {
                   <div className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[12px] font-mono shadow-2xs">
                     <span className="text-slate-500 font-medium">Proposal: </span>
                     <span className="font-bold text-slate-900">{readiness.proposal_code}</span>
-                    <span className="text-orange-600 font-semibold ml-1.5">(v{readiness.version_no})</span>
+                    <span className="text-primary-600 font-semibold ml-1.5">(v{readiness.version_no})</span>
                   </div>
                 </div>
               )}
@@ -357,10 +379,10 @@ export function ProposalReviewSubmitPage() {
           {/* Loading Indicator */}
           {isLoading && (
             <div className="bg-white rounded-xl p-10 border border-slate-200 shadow-2xs flex flex-col items-center justify-center text-center space-y-3">
-              <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
+              <div className="w-8 h-8 border-3 border-primary-200 border-t-primary-600 rounded-full animate-spin" />
               <div className="text-[14px] font-bold text-slate-800">Evaluating Proposal Governance &amp; Readiness…</div>
               <p className="text-[12px] text-slate-500 max-w-md">
-                Checking 8-point workflow criteria, commercial calculation engine snapshots, and multi-tier approval routing.
+                Checking the workflow criteria, commercial calculation engine snapshots, and multi-tier approval routing.
               </p>
             </div>
           )}
@@ -386,6 +408,16 @@ export function ProposalReviewSubmitPage() {
             </div>
           )}
 
+          {actionError && (
+            <div role="alert" className="bg-rose-50 border border-rose-200 rounded-xl p-5 flex items-start gap-3 shadow-2xs">
+              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <div className="font-bold text-rose-900 text-sm">{actionError.title}</div>
+                <p className="text-[13px] text-rose-800 mt-1 leading-relaxed">{actionError.message}</p>
+              </div>
+            </div>
+          )}
+
           {/* Missing Proposal Warning (Only shown when genuinely no proposal exists) */}
           {!isLoading && !error && !proposalId && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 text-[13px] text-amber-900 flex items-start gap-3 shadow-2xs">
@@ -398,13 +430,13 @@ export function ProposalReviewSubmitPage() {
                 <div className="mt-4 flex items-center gap-3">
                   <Link
                     to="/proposals/import"
-                    className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg shadow-2xs text-[12px] inline-flex items-center gap-1.5 transition-colors"
+                    className="px-4 py-2 bg-primary-600 hover:bg-primary-400 text-white font-bold rounded-full shadow-2xs text-[12px] inline-flex items-center gap-1.5 transition-colors"
                   >
                     Import from HubSpot
                   </Link>
                   <Link
                     to="/calculator"
-                    className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold rounded-lg shadow-2xs text-[12px] inline-flex items-center gap-1.5 transition-colors"
+                    className="px-4 py-2 bg-white border border-primary-600 text-primary-600 font-semibold rounded-full shadow-2xs text-[12px] inline-flex items-center gap-1.5 transition-colors hover:border-primary-400 hover:text-primary-400"
                   >
                     Go to Configurator
                   </Link>
@@ -446,21 +478,23 @@ export function ProposalReviewSubmitPage() {
                     {readiness?.status === 'approved'
                       ? 'All required multi-tier governance gates have approved this proposal. It is now ready for formal customer contracting.'
                       : readiness?.status === 'rejected'
-                      ? 'One or more governance approvers have rejected or returned this proposal. You may review the decision feedback notes below, edit the configuration, and resubmit.'
-                      : 'Proposal version is currently locked in under_review status awaiting multi-level signoff.'}
+                      ? 'One or more governance approvers have rejected or returned this proposal. Review the decision notes below, then the proposal owner can reopen it, change it and submit it again.'
+                      : 'This proposal cannot be changed while it is in approval. The person who submitted it can recall it to draft, change it and submit it again.'}
                   </p>
                 </div>
               </div>
 
-              {(readiness?.status === 'under_review' || readiness?.status === 'submitted') && (
+              {canSubmit && myAction?.can_recall !== false && ['under_review', 'submitted', 'rejected'].includes(readiness?.status) && (
                 <button
                   type="button"
                   onClick={handleRecall}
                   disabled={isRecalling}
-                  className="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold rounded-lg shrink-0 flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 bg-white border border-primary-600 text-primary-600 text-[12px] font-semibold rounded-full shrink-0 flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer hover:border-primary-400 hover:text-primary-400"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  {isRecalling ? 'Recalling...' : 'Recall to Draft'}
+                  {readiness?.status === 'rejected'
+                    ? isRecalling ? 'Reopening...' : 'Reopen for changes'
+                    : isRecalling ? 'Recalling...' : 'Recall to Draft'}
                 </button>
               )}
             </div>
@@ -471,7 +505,7 @@ export function ProposalReviewSubmitPage() {
             <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-[14px]">
-                  <DollarSign className="w-4 h-4 text-orange-600" />
+                  <DollarSign className="w-4 h-4 text-primary-600" />
                   Authoritative Commercial Summary
                 </div>
                 {readiness.commercials.snapshot_id ? (
@@ -522,7 +556,9 @@ export function ProposalReviewSubmitPage() {
                   value={`${discountBreachesCount} ${discountBreachesCount === 1 ? 'Breach' : 'Breaches'}`}
                   subtitle={
                     discountBreachesCount === 0
-                      ? 'Compliant with Policy Ceilings'
+                      ? ceilingsMissing
+                        ? 'Ceilings not configured'
+                        : 'Compliant with Policy Ceilings'
                       : 'Escalation Approval Required'
                   }
                   icon={ShieldCheck}
@@ -545,7 +581,7 @@ export function ProposalReviewSubmitPage() {
                       Readiness & Completeness Checklist
                     </div>
                     <div className="text-[12px] text-slate-500 mt-0.5">
-                      All eight governance and commercial criteria must be fulfilled to enable submission.
+                      All governance and commercial criteria must be fulfilled to enable submission.
                     </div>
                   </div>
 
@@ -567,7 +603,7 @@ export function ProposalReviewSubmitPage() {
                   <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                     <div
                       className={`h-full transition-all duration-300 ${
-                        readiness.is_ready ? 'bg-emerald-600' : 'bg-orange-500'
+                        readiness.is_ready ? 'bg-emerald-600' : 'bg-primary-500'
                       }`}
                       style={{ width: `${readiness.readiness_percentage}%` }}
                     />
@@ -625,7 +661,7 @@ export function ProposalReviewSubmitPage() {
                           className={`px-3 py-1 font-semibold text-[11px] rounded-lg transition-colors shadow-2xs shrink-0 flex items-center gap-1 cursor-pointer ${
                             item.is_complete
                               ? 'bg-white border border-slate-300 hover:bg-slate-50 text-slate-700'
-                              : 'bg-orange-600 hover:bg-orange-700 text-white'
+                              : 'bg-primary-600 hover:bg-primary-700 text-white'
                           }`}
                         >
                           {item.is_complete ? 'Open' : 'Fix Now'}
@@ -643,7 +679,7 @@ export function ProposalReviewSubmitPage() {
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                       <div className="text-slate-900 font-bold text-[14px] flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-orange-600" />
+                        <ShieldCheck className="w-4 h-4 text-primary-600" />
                         Discount Policy Check & Governance Thresholds
                       </div>
                       <div className="text-[12px] text-slate-500 mt-0.5">
@@ -653,13 +689,17 @@ export function ProposalReviewSubmitPage() {
 
                     <span
                       className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                        readiness.discount_policy.breaches_count === 0
+                        ceilingsMissing
+                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                          : readiness.discount_policy.breaches_count === 0
                           ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                           : 'bg-rose-50 text-rose-800 border border-rose-200'
                       }`}
                     >
                       {readiness.discount_policy.breaches_count === 0
-                        ? 'Policy Compliant'
+                        ? ceilingsMissing
+                          ? 'Ceilings Not Configured'
+                          : 'Policy Compliant'
                         : `${readiness.discount_policy.breaches_count} Breach(es) Found`}
                     </span>
                   </div>
@@ -680,10 +720,12 @@ export function ProposalReviewSubmitPage() {
                             className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                               readiness.discount_policy.line_level.is_breached
                                 ? 'bg-rose-100 text-rose-800'
-                                : 'bg-emerald-100 text-emerald-800'
+                                : readiness.discount_policy.line_level.ceiling_pct == null
+                                  ? 'bg-amber-50 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800'
                             }`}
                           >
-                            {readiness.discount_policy.line_level.is_breached ? 'Breached' : 'Compliant'}
+                            {policyLabel(readiness.discount_policy.line_level)}
                           </span>
                         </div>
                         <div className="mt-2 text-[11px] text-slate-600 space-y-1">
@@ -723,10 +765,12 @@ export function ProposalReviewSubmitPage() {
                             className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                               readiness.discount_policy.proposal_level.is_breached
                                 ? 'bg-rose-100 text-rose-800'
-                                : 'bg-emerald-100 text-emerald-800'
+                                : readiness.discount_policy.proposal_level.ceiling_pct == null
+                                  ? 'bg-amber-50 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800'
                             }`}
                           >
-                            {readiness.discount_policy.proposal_level.is_breached ? 'Breached' : 'Compliant'}
+                            {policyLabel(readiness.discount_policy.proposal_level)}
                           </span>
                         </div>
                         <div className="mt-2 text-[11px] text-slate-600 space-y-1">
@@ -786,7 +830,7 @@ export function ProposalReviewSubmitPage() {
               <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2 text-slate-900 font-bold text-[14px]">
-                    <ShieldCheck className="w-4 h-4 text-orange-600" />
+                    <ShieldCheck className="w-4 h-4 text-primary-600" />
                     Governance Approval Route
                   </div>
                   <span className="text-[11px] text-slate-500">Policy Engine</span>
@@ -812,7 +856,7 @@ export function ProposalReviewSubmitPage() {
                     {approvalRoute.approval_stages.map((stage, idx) => {
                       const isLast = idx === approvalRoute.approval_stages.length - 1
                       return (
-                        <div key={stage.role_id || idx} className="relative flex items-start gap-3.5">
+                        <div key={stage.stage_code || idx} className="relative flex items-start gap-3.5">
                           {/* Connecting Line */}
                           {!isLast && (
                             <div className="absolute left-4 top-8 bottom-0 w-0.5 bg-slate-200 -mb-4" />
@@ -826,7 +870,7 @@ export function ProposalReviewSubmitPage() {
                                 : stage.status === 'rejected'
                                 ? 'bg-rose-600 text-white shadow-2xs'
                                 : stage.is_required
-                                ? 'bg-orange-50 border-2 border-orange-600 text-orange-700'
+                                ? 'bg-primary-50 border-2 border-primary-600 text-primary-700'
                                 : 'bg-slate-100 border border-slate-200 text-slate-400'
                             }`}
                           >
@@ -905,34 +949,15 @@ export function ProposalReviewSubmitPage() {
                       value={approverNotes}
                       onChange={(e) => setApproverNotes(e.target.value)}
                       placeholder="Provide deal context, competitive pressure, or commercial discount justification..."
-                      className="w-full p-3 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 shadow-2xs"
+                      className="w-full p-3 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary-500 shadow-2xs"
                     />
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="notifyApprovers"
-                      checked={notifyApprovers}
-                      onChange={(e) => setNotifyApprovers(e.target.checked)}
-                      className="rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer"
-                    />
-                    <label htmlFor="notifyApprovers" className="text-[12px] text-slate-700 cursor-pointer">
-                      Notify required approvers via email and dashboard alert
-                    </label>
-                  </div>
-
-                  {error && (
-                    <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-[12px] text-rose-800">
-                      {error}
-                    </div>
-                  )}
 
                   {!canSubmit ? (
                     <div role="status" className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[12px] text-amber-800 flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
                       <span>
-                        <strong>Submission Restricted:</strong> Your role ({sessionRoleLabel()}) cannot submit proposals for approval. Only Sales and Presales roles have submission privileges.
+                        <strong>Submission Restricted:</strong> Your role ({sessionRoleLabel()}) cannot submit proposals for approval. An Admin can allow it on Roles &amp; Permissions.
                       </span>
                     </div>
                   ) : (
@@ -941,7 +966,7 @@ export function ProposalReviewSubmitPage() {
                         type="button"
                         onClick={handleSubmit}
                         disabled={!readiness?.is_ready || isSubmitting}
-                        className="w-full py-3 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold rounded-lg text-[14px] transition-all flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
+                        className="w-full py-3 bg-primary-600 hover:bg-primary-400 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold rounded-full text-[14px] transition-all flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
                       >
                         {isSubmitting ? (
                           <>
@@ -958,7 +983,7 @@ export function ProposalReviewSubmitPage() {
 
                       {!readiness?.is_ready && (
                         <p className="text-[11px] text-amber-700 text-center font-medium">
-                          Submit is disabled until all 8 checklist criteria are fulfilled.
+                          Submit is disabled until all {readiness?.total_count} checklist criteria are fulfilled.
                         </p>
                       )}
                     </>
@@ -970,7 +995,7 @@ export function ProposalReviewSubmitPage() {
               <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2 text-slate-900 font-bold text-[14px]">
-                    <History className="w-4 h-4 text-orange-600" />
+                    <History className="w-4 h-4 text-primary-600" />
                     Activity History & Audit Trail
                   </div>
                   <span className="text-[11px] text-slate-500 font-mono">
@@ -1025,7 +1050,7 @@ export function ProposalReviewSubmitPage() {
             <button
               type="button"
               onClick={() => navigate(`/proposals${proposalId ? `?proposalId=${proposalId}` : ''}`)}
-              className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[13px] font-semibold rounded-lg flex items-center gap-2 transition-colors shadow-2xs cursor-pointer"
+              className="px-4 py-2 bg-white border border-primary-600 text-primary-600 text-[13px] font-semibold rounded-full flex items-center gap-2 transition-colors shadow-2xs cursor-pointer hover:border-primary-400 hover:text-primary-400"
             >
               <ArrowLeft className="w-4 h-4" />
               Previous: Proposal Summary

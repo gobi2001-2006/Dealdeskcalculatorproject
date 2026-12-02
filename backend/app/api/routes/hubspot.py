@@ -16,7 +16,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.services.permission_service import get_acting_user_id, user_permissions
+from app.models.governance import User
+from app.models.proposals import Proposal
+from app.services.permission_service import get_acting_user_id, require_permission, user_permissions
+from app.services.admin_service import list_regions
 from app.services.hubspot_service import (
     HubSpotAuthenticationError,
     HubSpotIntegrationError,
@@ -32,6 +35,17 @@ from app.services.hubspot_service import (
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+view_perm = require_permission("proposal.view", allow_bootstrap=True)
+edit_config_perm = require_permission("proposal.edit_configurator", allow_bootstrap=True)
+
+
+def _require_active(db: Session, user_id: int) -> None:
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The acting user is unknown or inactive.",
+        )
 
 
 def _require_view(db: Session, acting_user_id: Optional[int]) -> None:
@@ -41,6 +55,7 @@ def _require_view(db: Session, acting_user_id: Optional[int]) -> None:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required to access live HubSpot CRM data.",
         )
+    _require_active(db, acting_user_id)
     perms = user_permissions(db, acting_user_id)
     if not ("proposal.view" in perms or "proposal.import_hubspot" in perms):
         raise HTTPException(
@@ -112,12 +127,11 @@ def get_hubspot_status():
 )
 def list_deals(
     query: Optional[str] = Query(default="", description="Search query by deal name or ID"),
-    demo: Optional[bool] = Query(default=None, description="Force demo mode"),
     acting_user_id: Optional[int] = Depends(get_acting_user_id),
     db: Session = Depends(get_db),
 ):
-    """Search deals in HubSpot (or Development Mock CRM when unconfigured or in demo mode)."""
-    configured = is_hubspot_configured() and not demo
+    """Search deals in HubSpot (or the sample deals when HubSpot is not configured)."""
+    configured = is_hubspot_configured()
     if configured:
         _require_view(db, acting_user_id)
 
@@ -152,12 +166,11 @@ def list_deals(
 )
 def get_deal_details(
     deal_id: str,
-    demo: Optional[bool] = Query(default=None, description="Force demo mode"),
     acting_user_id: Optional[int] = Depends(get_acting_user_id),
     db: Session = Depends(get_db),
 ):
     """Retrieve deal, associated company, and associated contacts from HubSpot CRM (or Development Mock CRM)."""
-    configured = is_hubspot_configured() and not demo
+    configured = is_hubspot_configured()
     if configured:
         _require_view(db, acting_user_id)
 
@@ -190,16 +203,21 @@ def get_field_options(
     acting_user_id: Optional[int] = Depends(get_acting_user_id),
     db: Session = Depends(get_db),
 ):
-    """Options of country_adr / region_adr / sub_region_adr as configured in HubSpot (empty in mock mode)."""
-    if not is_hubspot_configured():
-        return {"configured": False, "options": {}}
+    """Options of country_adr / region_adr / sub_region_adr as configured in HubSpot (none in mock mode), and
+    `regions`: the active regions of Admin -> Approval Workflow, which decide the Business Head."""
     _require_view(db, acting_user_id)
-    try:
-        return {"configured": True, "options": RealHubSpotProvider().field_options()}
-    except HubSpotAuthenticationError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
-    except HubSpotIntegrationError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+    configured = is_hubspot_configured()
+    options: Dict[str, Any] = {}
+    if configured:
+        try:
+            options = RealHubSpotProvider().field_options()
+        except HubSpotIntegrationError as exc:
+            logger.warning("HubSpot field options could not be loaded: %s", exc)
+    options["regions"] = [
+        {"name": r["name"], "sub_regions": [s.strip() for s in (r["sub_regions"] or "").split(",") if s.strip()]}
+        for r in list_regions(db) if r["status"] == "active"
+    ]
+    return {"configured": configured, "options": options}
 
 
 @router.get(
@@ -208,6 +226,7 @@ def get_field_options(
 )
 def get_proposal_hubspot(
     proposal_id: int,
+    user_id: Optional[int] = Depends(view_perm),
     db: Session = Depends(get_db),
 ):
     """Retrieve imported HubSpot deal details and contacts linked to an existing proposal."""
@@ -233,6 +252,7 @@ def import_deal(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required to import proposal from HubSpot.",
         )
+    _require_active(db, effective_user_id)
     perms = user_permissions(db, effective_user_id)
     if "proposal.import_hubspot" not in perms:
         raise HTTPException(
@@ -272,12 +292,11 @@ class CalculateCrmProposalRequest(BaseModel):
 )
 def get_deal_mapping(
     deal_id: str,
-    demo: Optional[bool] = Query(default=None, description="Force demo mode"),
     acting_user_id: Optional[int] = Depends(get_acting_user_id),
     db: Session = Depends(get_db),
 ):
     """Retrieve deal details and evaluate all commercial pricing dimensions against PostgreSQL masters."""
-    configured = is_hubspot_configured() and not demo
+    configured = is_hubspot_configured()
     if configured:
         _require_view(db, acting_user_id)
 
@@ -360,11 +379,16 @@ def get_proposal_crm_dimensions(
 def calculate_crm_proposal(
     proposal_id: int,
     payload: Optional[CalculateCrmProposalRequest] = None,
-    acting_user_id: Optional[int] = Depends(get_acting_user_id),
+    acting_user_id: Optional[int] = Depends(edit_config_perm),
     db: Session = Depends(get_db),
 ):
     """Execute commercial calculation via PricingCalculationEngine and benchmark against CRM reference metrics."""
-    _require_view(db, acting_user_id)
+    proposal = db.get(Proposal, proposal_id)
+    if proposal is not None and proposal.status != "draft":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot recalculate a proposal in '{proposal.status}' status; must be draft",
+        )
     try:
         from app.services.hubspot_mapping_service import HubSpotMappingService
         from app.services.pricing_engine import PricingCalculationError

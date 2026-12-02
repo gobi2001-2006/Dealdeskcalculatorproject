@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { ShieldAlert, ArrowLeft, LogOut } from 'lucide-react'
-import { clearSession, currentUser, getSession, landingPathFor, userPermissions } from '../../auth/session'
+import { getCurrentUser } from '../../api/authApi'
+import { clearSession, currentUser, getSession, landingPathFor, updateSessionUser, userPermissions } from '../../auth/session'
 
 const ROUTE_PERMISSIONS = [
   { prefix: '/admin', permissions: ['admin.users', 'admin.roles', 'admin.workflow', 'admin.notifications'], label: 'Administration' },
@@ -29,6 +31,26 @@ const ROUTE_PERMISSIONS = [
 export function RequireAuth() {
   const location = useLocation()
   const session = getSession()
+  const token = session?.token
+  const [, setRefreshed] = useState(0)
+
+  // The stored permissions date from sign-in; an Admin may have changed the role since.
+  useEffect(() => {
+    if (!token) return undefined
+    let alive = true
+    getCurrentUser()
+      .then((user) => {
+        if (!alive || !Array.isArray(user?.permissions)) return
+        updateSessionUser(user)
+        setRefreshed((n) => n + 1)
+      })
+      .catch(() => {
+        /* keep the stored permissions; the server checks every call anyway */
+      })
+    return () => {
+      alive = false
+    }
+  }, [token])
 
   if (!session) {
     if (location.pathname === '/') {
@@ -49,24 +71,24 @@ export function RequireAuth() {
       const homePath = landingPathFor(user)
       const roleDisplay = user?.role_labels?.join(', ') || user?.roles?.join(', ') || 'No Assigned Role'
       return (
-        <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-slate-800 border border-slate-700 rounded-xl p-6 sm:p-8 text-center shadow-xl">
-            <div className="w-14 h-14 mx-auto rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4">
+        <div className="min-h-screen bg-white flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-slate-100 border border-slate-200 rounded-xl p-6 sm:p-8 text-center shadow-xl">
+            <div className="w-14 h-14 mx-auto rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 mb-4">
               <ShieldAlert className="w-7 h-7" aria-hidden="true" />
             </div>
-            <h1 className="text-xl font-bold text-white mb-2">Access Restricted (403)</h1>
-            <p className="text-slate-300 text-sm mb-4">
+            <h1 className="text-xl font-bold text-slate-900 mb-2">Access Restricted (403)</h1>
+            <p className="text-slate-500 text-sm mb-4">
               Your assigned role does not permit access to <strong>{matchedRule.label}</strong>.
             </p>
-            <div className="bg-slate-900/80 rounded-lg p-3 text-xs text-left mb-6 border border-slate-800 space-y-1">
-              <div><span className="text-slate-400">User:</span> <span className="text-white font-medium">{user?.full_name || user?.email}</span></div>
-              <div><span className="text-slate-400">Current Role:</span> <span className="text-emerald-400 font-semibold">{roleDisplay}</span></div>
-              <div><span className="text-slate-400">Required:</span> <span className="text-slate-300 font-mono">{matchedRule.permissions.join(' or ')}</span></div>
+            <div className="bg-slate-50 rounded-lg p-3 text-xs text-left mb-6 border border-slate-200 space-y-1">
+              <div><span className="text-slate-500">User:</span> <span className="text-slate-900 font-medium">{user?.full_name || user?.email}</span></div>
+              <div><span className="text-slate-500">Current Role:</span> <span className="text-emerald-600 font-semibold">{roleDisplay}</span></div>
+              <div><span className="text-slate-500">Required:</span> <span className="text-slate-500 font-mono">{matchedRule.permissions.join(' or ')}</span></div>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
                 to={homePath}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-primary-600 hover:bg-primary-400 text-white font-bold text-xs transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Return to My Workspace
@@ -77,7 +99,7 @@ export function RequireAuth() {
                   clearSession()
                   window.location.href = '/login'
                 }}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-100 text-slate-500 text-xs transition-colors"
               >
                 <LogOut className="w-4 h-4" />
                 Sign Out
@@ -89,7 +111,8 @@ export function RequireAuth() {
     }
   }
 
-  return <Outlet />
+  // Pages read the permissions while rendering, so a change must mount them again.
+  return <Outlet key={[...perms].sort().join()} />
 }
 
 export default RequireAuth

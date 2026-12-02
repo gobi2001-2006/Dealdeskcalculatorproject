@@ -17,14 +17,14 @@ const NAV_ITEMS = [
     to: '/catalogue',
     label: 'Product Catalogue',
     icon: Package,
-    badge: '48 SKUs',
+    badge: null,
     permissions: ['proposal.view', 'admin.masters'],
   },
   {
     to: '/packs',
     label: 'Pack Builder',
     icon: Layers,
-    badge: '12 Packs',
+    badge: null,
     permissions: ['proposal.view', 'admin.masters'],
   },
   {
@@ -52,7 +52,7 @@ const NAV_ITEMS = [
     to: '/proposals',
     label: 'Saved Proposals',
     icon: FileText,
-    badge: '9 Drafts',
+    badge: null,
     permissions: ['proposal.view'],
   },
   {
@@ -82,7 +82,7 @@ export function Sidebar({ isOpen, onClose }) {
       {/* Mobile backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-xs lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-xs lg:hidden transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -115,7 +115,7 @@ export function Sidebar({ isOpen, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
             aria-label="Close navigation sidebar"
           >
             <X className="w-5 h-5" aria-hidden="true" />
