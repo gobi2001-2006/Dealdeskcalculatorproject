@@ -28,3 +28,13 @@ export async function getCurrentUser() {
 export async function logout() {
   await apiClient.post('/auth/logout')
 }
+
+export async function verifyInvitation(token) {
+  const res = await apiClient.post('/auth/invitation/verify', { token })
+  return res.data
+}
+
+export async function acceptInvitation({ token, password }) {
+  const res = await apiClient.post('/auth/invitation/accept', { token, password })
+  return res.data
+}

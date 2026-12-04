@@ -9,9 +9,9 @@ are already set, so we pin DATABASE_URL *before* the application is imported:
   * Otherwise DATABASE_URL points at an unreachable local port, so any accidental
     use of the real engine fails fast instead of touching a real database.
 
-PostgreSQL integration tests are opt-in: set TEST_DATABASE_URL to a *local*
-database whose name contains "test", e.g.
-    postgresql+psycopg://postgres@127.0.0.1:54329/dealdesk_test
+PostgreSQL integration tests are opt-in: set TEST_DATABASE_URL to the *local*
+database named "dealdesk_test", e.g.
+    postgresql+psycopg://postgres:PASSWORD@127.0.0.1:5433/dealdesk_test
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from urllib.parse import urlparse
 import pytest
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_REQUIRED_TEST_DB = "dealdesk_test"
 _UNREACHABLE_URL = "postgresql+psycopg://nobody:nobody@127.0.0.1:1/dealdesk_unreachable"
 
 
@@ -32,9 +33,9 @@ def _validated_test_url() -> str | None:
         return None
     parsed = urlparse(url.replace("postgresql+psycopg", "postgresql", 1))
     database = (parsed.path or "").lstrip("/")
-    if (parsed.hostname or "") not in _LOCAL_HOSTS or "test" not in database.lower():
+    if (parsed.hostname or "").lower() not in _LOCAL_HOSTS or database != _REQUIRED_TEST_DB:
         raise RuntimeError(
-            "TEST_DATABASE_URL must point at a LOCAL database whose name contains 'test'. "
+            "TEST_DATABASE_URL must point at the local 'dealdesk_test' database. "
             "Refusing to run tests against anything else."
         )
     return url

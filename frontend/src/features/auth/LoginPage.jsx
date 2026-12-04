@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { BarChart3, Briefcase, Eye, EyeOff, Landmark, Puzzle, Scale, Star, Wrench } from 'lucide-react'
 import { AdrenalinLogo } from './AdrenalinLogo'
 import { BRAND_RING } from '../../components/brand/brandColors'
@@ -23,7 +23,17 @@ const ROLE_ICONS = {
 /** Only same-app paths may be returned to after sign-in (no external, root, or protocol-relative URLs). */
 function safeReturnPath(from) {
   if (!from || typeof from !== 'string') return null
-  if (!from.startsWith('/') || from === '/' || from.startsWith('/?') || from.startsWith('//') || from.startsWith('/login')) return null
+  if (
+    !from.startsWith('/') ||
+    from === '/' ||
+    from.startsWith('/?') ||
+    from.startsWith('//') ||
+    from.startsWith('/login') ||
+    from === '/unauthorized' ||
+    from.startsWith('/unauthorized?')
+  ) {
+    return null
+  }
   return from
 }
 
@@ -39,17 +49,20 @@ function signInError(error) {
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [params] = useSearchParams()
   const returnTo = safeReturnPath(params.get('from'))
   const expired = params.get('expired') === '1'
+  const prefillEmail = typeof location.state?.prefillEmail === 'string' ? location.state.prefillEmail : ''
+  const stateNotice = typeof location.state?.notice === 'string' ? location.state.notice : ''
 
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(prefillEmail)
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(true)
   const [fieldErrors, setFieldErrors] = useState({})
   const [formError, setFormError] = useState(expired ? 'Your session has ended. Please sign in again.' : '')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(stateNotice)
   const [submitting, setSubmitting] = useState(false)
   const [demoBusy, setDemoBusy] = useState(null)
   const [config, setConfig] = useState(null)
@@ -58,6 +71,7 @@ export function LoginPage() {
   const emailRef = useRef(null)
 
   useEffect(() => {
+    if (getSession()) return undefined
     let active = true
     getAuthConfig()
       .then((cfg) => active && setConfig(cfg))

@@ -190,7 +190,7 @@ export function landingPathFor(user) {
   if (perms.has('admin.masters')) return '/catalogue'
   if ([...perms].some((p) => p.startsWith('admin.'))) return '/admin'
   if (perms.has('proposal.view')) return '/proposals'
-  return '/'
+  return '/unauthorized'
 }
 
 function safe(fn) {

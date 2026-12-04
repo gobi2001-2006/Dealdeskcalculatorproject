@@ -16,9 +16,15 @@ from sqlalchemy.orm import Session
 
 from app.models.admin import AdminSetting, ApprovalWorkflowStage, Region
 from app.models.governance import ApprovalThreshold, AuditLog, Role, User, UserRole
+from app.models.invitation import UserInvitation
 from app.models.master_data import Country
 from app.services import permission_service
 from app.services.authentication import normalize_email
+from app.services.invitation_service import (
+    account_invitation_statuses_for_users,
+    is_password_set,
+    revoke_open_invitations,
+)
 from app.services.notification_service import SENDER_FIELDS, SENDER_KEY
 from app.services.permission_service import ADMIN_ROLE_CODES
 
@@ -150,16 +156,29 @@ def valid_region_names(db: Session) -> set[str]:
 # --------------------------------------------------------------------------------------------
 # Users
 # --------------------------------------------------------------------------------------------
-def _user_dict(user: User) -> dict:
+def _user_dict(user: User, *, password_set: Optional[bool] = None, invitation_status: Optional[str] = None) -> dict:
     names = {ur.role.code: ur.role.name for ur in user.role_assignments}
     codes = list(names)
     primary = next((c for c in ADMIN_ROLE_CODES if c in names), codes[0] if codes else None)
+    pw_set = is_password_set(user) if password_set is None else password_set
+    inv_status = invitation_status if invitation_status is not None else ("Active" if pw_set else "Not Invited")
     return {
         "id": user.id, "full_name": user.full_name, "email": user.email, "region": user.region,
         "is_active": user.is_active, "last_login_at": user.last_login_at,
         "role": primary, "role_label": names.get(primary) if primary else None,
         "roles": codes,
+        "password_set": pw_set,
+        "invitation_status": inv_status,
     }
+
+
+def get_user_with_status(db: Session, user_id: int) -> dict:
+    user = db.get(User, user_id)
+    if user is None:
+        raise AdminNotFound("User not found.")
+    statuses = account_invitation_statuses_for_users(db, [user])
+    pw_set, inv_status = statuses.get(user.id, (is_password_set(user), "Not Invited"))
+    return _user_dict(user, password_set=pw_set, invitation_status=inv_status)
 
 
 def list_users(db: Session, search: Optional[str] = None) -> list[dict]:
@@ -168,7 +187,16 @@ def list_users(db: Session, search: Optional[str] = None) -> list[dict]:
         like = f"%{search.strip().lower()}%"
         stmt = stmt.where(or_(func.lower(User.full_name).like(like), func.lower(User.email).like(like),
                               func.lower(func.coalesce(User.region, "")).like(like)))
-    return [_user_dict(u) for u in db.execute(stmt).scalars().all()]
+    users = list(db.execute(stmt).scalars().all())
+    statuses = account_invitation_statuses_for_users(db, users)
+    return [
+        _user_dict(
+            u,
+            password_set=statuses.get(u.id, (is_password_set(u), "Not Invited"))[0],
+            invitation_status=statuses.get(u.id, (is_password_set(u), "Not Invited"))[1],
+        )
+        for u in users
+    ]
 
 
 def _active_admin_ids(db: Session) -> set[int]:
@@ -225,6 +253,8 @@ def update_user(db: Session, user_id: int, data: dict, actor: Optional[int]) -> 
         raise AdminNotFound("User not found.")
     before = _user_dict(user)
     admins = _active_admin_ids(db)
+    email_changed = False
+    deactivated = False
 
     if "full_name" in data and data["full_name"] is not None:
         if not data["full_name"].strip():
@@ -238,12 +268,16 @@ def update_user(db: Session, user_id: int, data: dict, actor: Optional[int]) -> 
         clash = db.execute(select(User).where(func.lower(User.email) == email, User.id != user.id)).scalars().first()
         if clash:
             raise AdminConflict(f"A user with email {email} already exists.")
+        if user.email.lower() != email:
+            email_changed = True
         user.email = email
     if "region" in data:
         user.region = _validate_region(db, data["region"])
     if "is_active" in data and data["is_active"] is not None:
         if not data["is_active"] and user.id in admins and len(admins) == 1:
             raise AdminConflict("This is the only active Admin. Assign another Admin before deactivating.")
+        if user.is_active and not bool(data["is_active"]):
+            deactivated = True
         user.is_active = bool(data["is_active"])
     if data.get("role"):
         role = _role_by_code(db, data["role"])
@@ -256,9 +290,17 @@ def update_user(db: Session, user_id: int, data: dict, actor: Optional[int]) -> 
                 db.delete(ur)
         if role.code not in current:
             db.add(UserRole(user_id=user.id, role_id=role.id, granted_by=actor))
+
+    if email_changed or deactivated:
+        revoked_count = revoke_open_invitations(db, user.id)
+        if revoked_count > 0:
+            reasons = [r for r, flag in (("email_changed", email_changed), ("user_deactivated", deactivated)) if flag]
+            _audit(db, actor, "INVITATION_REVOKED", "user_invitations", user.id, None,
+                   {"user_id": user.id, "reasons": reasons, "revoked_count": revoked_count})
+
     db.flush()
     db.refresh(user)
-    after = _user_dict(user)
+    after = get_user_with_status(db, user.id)
     _audit(db, actor, "ADMIN_USER_UPDATED", "users", user.id,
            {k: before[k] for k in ("full_name", "email", "role", "region", "is_active")},
            {k: after[k] for k in ("full_name", "email", "role", "region", "is_active")})
@@ -280,6 +322,10 @@ def delete_user(db: Session, user_id: int, actor: Optional[int]) -> None:
         with db.begin_nested():
             for ur in list(user.role_assignments):
                 db.delete(ur)
+            for inv in db.execute(select(UserInvitation).where(UserInvitation.user_id == user.id)).scalars():
+                db.delete(inv)
+            for inv in db.execute(select(UserInvitation).where(UserInvitation.created_by == user.id)).scalars():
+                inv.created_by = None
             for region in db.execute(select(Region).where(Region.business_head_user_id == user.id)).scalars():
                 region.business_head_user_id = None
             db.delete(user)

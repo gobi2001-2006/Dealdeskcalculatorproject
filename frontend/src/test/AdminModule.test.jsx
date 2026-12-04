@@ -138,4 +138,143 @@ describe('Admin module', () => {
     const tabs = await screen.findByRole('tablist', { name: /Admin sections/i })
     await waitFor(() => expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Email Notifications']))
   })
+
+  it('displays account invitation statuses and delivery outcomes on user creation', async () => {
+    const seededUsers = [
+      { ...USERS[0], password_set: true, invitation_status: 'Active' },
+      { ...USERS[1], password_set: false, invitation_status: 'Invited' },
+      { id: 3, full_name: 'Old Invite', email: 'exp@t.test', region: 'India', is_active: true, last_login_at: null, role: 'cfo', role_label: 'CFO', roles: ['cfo'], password_set: false, invitation_status: 'Expired' },
+      { id: 4, full_name: 'Off User', email: 'off@t.test', region: 'India', is_active: false, last_login_at: null, role: 'cfo', role_label: 'CFO', roles: ['cfo'], password_set: false, invitation_status: 'Not Invited' },
+    ]
+    let nextId = 5
+    installFakeApi(apiClient, routes({
+      'GET /admin/users': () => seededUsers,
+      'POST /admin/users': (body) => ({
+        id: nextId++,
+        ...body,
+        is_active: true,
+        last_login_at: null,
+        role_label: 'Sales',
+        roles: [body.role],
+        password_set: false,
+        invitation_status: body.email === 'fail@t.test' ? 'Not Invited' : 'Invited',
+        invitation_delivery_status: body.email === 'fail@t.test' ? 'failed' : 'simulated',
+      }),
+    }))
+
+    renderAdmin()
+    const table = await screen.findByRole('table', { name: /Users table/i })
+    expect(await within(table).findByTestId('invitation-status-1')).toHaveTextContent('Active')
+    expect(within(table).getByTestId('invitation-status-2')).toHaveTextContent('Invited')
+    expect(within(table).getByTestId('invitation-status-3')).toHaveTextContent('Expired')
+    expect(within(table).getByTestId('invitation-status-4')).toHaveTextContent('Not Invited')
+
+    // Resend button shown only for active users without password (2 and 3, NOT 1 Active or 4 inactive)
+    expect(within(within(table).getByTestId('user-row-1')).queryByRole('button', { name: /Resend Invitation/i })).not.toBeInTheDocument()
+    expect(within(within(table).getByTestId('user-row-2')).getByRole('button', { name: /Resend Invitation/i })).toBeInTheDocument()
+    expect(within(within(table).getByTestId('user-row-3')).getByRole('button', { name: /Resend Invitation/i })).toBeInTheDocument()
+    expect(within(within(table).getByTestId('user-row-4')).queryByRole('button', { name: /Resend Invitation/i })).not.toBeInTheDocument()
+
+    // Create user with simulated delivery
+    fireEvent.click(screen.getByRole('button', { name: /Add user/i }))
+    const form = screen.getByRole('form', { name: /Add user/i })
+    const [name, email] = within(form).getAllByRole('textbox')
+    fireEvent.change(name, { target: { value: 'Sim Invitee' } })
+    fireEvent.change(email, { target: { value: 'sim@t.test' } })
+    fireEvent.change(within(form).getAllByRole('combobox')[0], { target: { value: 'sales_lead' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText(/Invitation simulated — no email was sent/i)).toBeInTheDocument()
+
+    // Create user with failed delivery
+    fireEvent.click(screen.getByRole('button', { name: /Add user/i }))
+    const form2 = screen.getByRole('form', { name: /Add user/i })
+    const [name2, email2] = within(form2).getAllByRole('textbox')
+    fireEvent.change(name2, { target: { value: 'Fail Invitee' } })
+    fireEvent.change(email2, { target: { value: 'fail@t.test' } })
+    fireEvent.change(within(form2).getAllByRole('combobox')[0], { target: { value: 'sales_lead' } })
+    fireEvent.click(within(form2).getByRole('button', { name: 'Add' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/email delivery failed/i)
+    expect(within(table).getByTestId('invitation-status-6')).toHaveTextContent('Not Invited')
+  })
+
+  it('displays Email sent successfully when createUser returns invitation_delivery_status = sent', async () => {
+    installFakeApi(apiClient, routes({
+      'GET /admin/users': () => [],
+      'POST /admin/users': (body) => ({
+        id: 10,
+        ...body,
+        is_active: true,
+        last_login_at: null,
+        role_label: 'Sales',
+        roles: [body.role],
+        password_set: false,
+        invitation_status: 'Invited',
+        invitation_delivery_status: 'sent',
+      }),
+    }))
+    renderAdmin()
+    await screen.findByText(/No users yet/i)
+    fireEvent.click(screen.getByRole('button', { name: /Add user/i }))
+    const form = screen.getByRole('form', { name: /Add user/i })
+    const [name, email] = within(form).getAllByRole('textbox')
+    fireEvent.change(name, { target: { value: 'Sent User' } })
+    fireEvent.change(email, { target: { value: 'sent@t.test' } })
+    fireEvent.change(within(form).getAllByRole('combobox')[0], { target: { value: 'sales_lead' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/Sent User added\. Email sent successfully\./i)
+    expect(screen.getByTestId('invitation-status-10')).toHaveTextContent('Invited')
+  })
+
+  it('handles resend invitation loading state, double-click prevention, and delivery feedback', async () => {
+    const pendingUser = {
+      ...USERS[1],
+      password_set: false,
+      invitation_status: 'Expired',
+    }
+    let resolveResend
+    const api = installFakeApi(apiClient, routes({
+      'GET /admin/users': () => [{ ...USERS[0], password_set: true, invitation_status: 'Active' }, pendingUser],
+      'POST /admin/users/:id/resend-invitation': () => new Promise((r) => { resolveResend = r }),
+    }))
+
+    renderAdmin()
+    const row = await screen.findByTestId('user-row-2')
+    const resendBtn = within(row).getByRole('button', { name: /Resend Invitation/i })
+    fireEvent.click(resendBtn)
+    fireEvent.click(resendBtn) // double click ignored
+
+    expect(await within(row).findByRole('button', { name: /Sending/i })).toBeDisabled()
+    expect(api.calls.filter((c) => c.path === '/admin/users/2/resend-invitation')).toHaveLength(1)
+
+    resolveResend({
+      user: { ...pendingUser, invitation_status: 'Invited' },
+      invitation_status: 'Invited',
+      invitation_delivery_status: 'sent',
+    })
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/Email sent successfully to rahul@t\.test/i)
+    expect(within(row).getByTestId('invitation-status-2')).toHaveTextContent('Invited')
+  })
+
+  it('displays failed and simulated messages when resending invitations', async () => {
+    const pendingUser = { ...USERS[1], password_set: false, invitation_status: 'Not Invited' }
+    let mode = 'failed'
+    installFakeApi(apiClient, routes({
+      'GET /admin/users': () => [pendingUser],
+      'POST /admin/users/:id/resend-invitation': () => ({
+        user: { ...pendingUser, invitation_status: mode === 'failed' ? 'Not Invited' : 'Invited' },
+        invitation_status: mode === 'failed' ? 'Not Invited' : 'Invited',
+        invitation_delivery_status: mode,
+      }),
+    }))
+
+    renderAdmin()
+    const row = await screen.findByTestId('user-row-2')
+    fireEvent.click(within(row).getByRole('button', { name: /Resend Invitation/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Email delivery failed for rahul@t\.test/i)
+
+    mode = 'simulated'
+    fireEvent.click(within(row).getByRole('button', { name: /Resend Invitation/i }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/Invitation simulated for rahul@t\.test — no email was sent/i)
+  })
 })

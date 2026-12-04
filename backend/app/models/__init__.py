@@ -66,6 +66,7 @@ from app.models.admin import (
     Region,
     RolePermission,
 )
+from app.models.invitation import UserInvitation
 
 __all__ = [
     # Phase 2 — Admin module
@@ -75,6 +76,7 @@ __all__ = [
     "NotificationRule",
     "Region",
     "RolePermission",
+    "UserInvitation",
     "Base",
     # Wave 1 — Master data (in business flow order)
     "Currency",

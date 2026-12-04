@@ -13,6 +13,7 @@ import { ApprovalsPage } from '../features/approvals/ApprovalsPage'
 import { AdminPage } from '../features/admin/AdminPage'
 import { NotFoundPage } from '../features/notfound/NotFoundPage'
 import { LoginPage } from '../features/auth/LoginPage'
+import { SetPasswordPage } from '../features/auth/SetPasswordPage'
 import { RequireAuth } from '../features/auth/RequireAuth'
 
 // Application pages: all behind the sign-in guard (RequireAuth).
@@ -20,6 +21,10 @@ export const appRoutes = [
   {
     path: '/',
     element: <Navigate to="/login" replace />,
+  },
+  {
+    path: '/unauthorized',
+    element: null,
   },
   {
     path: '/dashboard',
@@ -114,6 +119,7 @@ export const appRoutes = [
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/set-password', element: <SetPasswordPage /> },
   { element: <RequireAuth />, children: appRoutes },
 ])
 

@@ -32,6 +32,18 @@ class AdminUserResponse(BaseModel):
     role: Optional[str]
     role_label: Optional[str]
     roles: list[str]
+    password_set: bool = False
+    invitation_status: str = "Not Invited"
+
+
+class AdminUserCreateResponse(AdminUserResponse):
+    invitation_delivery_status: str
+
+
+class ResendInvitationResponse(BaseModel):
+    user: AdminUserResponse
+    invitation_status: str
+    invitation_delivery_status: str
 
 
 class PermissionMatrixUpdate(BaseModel):

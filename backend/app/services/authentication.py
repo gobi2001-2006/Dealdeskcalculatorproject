@@ -9,15 +9,40 @@ Implements:
 
 import os
 import re
+import secrets
+import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import bcrypt
 import jwt
 
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "adrenalin-dealdesk-insecure-dev-secret-change-in-prod-2026")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480"))  # 8 hours
+
+_PLACEHOLDER_SECRETS = {
+    "CHANGE_ME_GENERATE_A_STRONG_RANDOM_SECRET",
+    "CHANGE_ME",
+}
+_EPHEMERAL_LOCK = threading.Lock()
+_EPHEMERAL_TEST_SECRET: Optional[str] = None
+
+
+def get_jwt_secret() -> str:
+    """Return configured JWT_SECRET_KEY, or an ephemeral in-memory secret under automated tests."""
+    global _EPHEMERAL_TEST_SECRET
+    configured = (os.getenv("JWT_SECRET_KEY") or "").strip()
+    if configured and configured.upper() not in _PLACEHOLDER_SECRETS:
+        return configured
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        with _EPHEMERAL_LOCK:
+            if _EPHEMERAL_TEST_SECRET is None:
+                _EPHEMERAL_TEST_SECRET = secrets.token_urlsafe(32)
+            return _EPHEMERAL_TEST_SECRET
+    raise RuntimeError(
+        "JWT_SECRET_KEY is required outside automated tests. "
+        "Set a strong random JWT_SECRET_KEY in backend/.env before starting the server."
+    )
 
 SENSITIVE_FIELD_PATTERNS = {
     "password",
@@ -73,13 +98,13 @@ def create_access_token(
     else:
         expire = now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire, "iat": now})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(to_encode, get_jwt_secret(), algorithm=ALGORITHM)
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate JWT access token."""
     try:
-        return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return jwt.decode(token, get_jwt_secret(), algorithms=[ALGORITHM])
     except jwt.PyJWTError as e:
         raise ValueError("Invalid or expired authentication token") from e
 

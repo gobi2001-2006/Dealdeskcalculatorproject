@@ -57,3 +57,24 @@ class AuthConfigResponse(BaseModel):
     demo_roles: List[DemoRole] = Field(default_factory=list)
     microsoft_sso_enabled: bool = Field(..., description="Microsoft Entra ID sign-in is not configured in this application")
     password_reset_enabled: bool = Field(..., description="No password-reset service exists yet")
+
+
+class InvitationVerifyRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    token: str = Field(..., max_length=512, description="Invitation token")
+
+
+class InvitationVerifyResponse(BaseModel):
+    full_name: str
+    email: str
+
+
+class InvitationAcceptRequest(BaseModel):
+    token: str = Field(..., max_length=512, description="Invitation token")
+    password: str = Field(..., max_length=256, description="New account password (never logged)")
+
+
+class InvitationAcceptResponse(BaseModel):
+    message: str
+    email: str

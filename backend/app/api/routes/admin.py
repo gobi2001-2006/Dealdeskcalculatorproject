@@ -16,6 +16,7 @@ from app.models.governance import User
 from app.models.master_data import Country
 from app.schemas.admin import (
     AdminUserCreate,
+    AdminUserCreateResponse,
     AdminUserResponse,
     AdminUserUpdate,
     EmailLogResponse,
@@ -23,13 +24,19 @@ from app.schemas.admin import (
     NotificationRuleUpdate,
     PermissionMatrixUpdate,
     RegionSave,
+    ResendInvitationResponse,
     SenderSettings,
     TemplatePreviewRequest,
     TestSendRequest,
     WorkflowUpdate,
 )
-from app.services import admin_service, admin_setup, notification_service, permission_service
+from app.services import admin_service, admin_setup, invitation_service, notification_service, permission_service
 from app.services.admin_service import AdminConflict, AdminError, AdminNotFound
+from app.services.invitation_service import (
+    InvitationNotFoundError,
+    InvitationRateLimitError,
+    InvitationStateError,
+)
 from app.services.permission_service import get_acting_user_id, require_permission
 
 router = APIRouter()
@@ -93,9 +100,50 @@ def list_users(search: Optional[str] = Query(None), _: Optional[int] = Depends(u
     return admin_service.list_users(db, search)
 
 
-@router.post("/users", response_model=AdminUserResponse, status_code=status.HTTP_201_CREATED, summary="Add user")
+@router.post("/users", response_model=AdminUserCreateResponse, status_code=status.HTTP_201_CREATED, summary="Add user")
 def create_user(payload: AdminUserCreate, actor: Optional[int] = Depends(users_perm), db: Session = Depends(get_db)):
-    return _run(db, admin_service.create_user, db, payload.model_dump(), actor)
+    created = _run(db, admin_service.create_user, db, payload.model_dump(), actor)
+    if created["is_active"] and not created["password_set"]:
+        delivery_status = invitation_service.create_and_send_invitation(
+            db,
+            user_id=created["id"],
+            actor_id=actor,
+            is_resend=False,
+        )
+    else:
+        delivery_status = "not_sent"
+    refreshed = admin_service.get_user_with_status(db, created["id"])
+    return {**refreshed, "invitation_delivery_status": delivery_status}
+
+
+@router.post(
+    "/users/{user_id}/resend-invitation",
+    response_model=ResendInvitationResponse,
+    summary="Resend account setup invitation",
+)
+def resend_invitation(user_id: int, actor: Optional[int] = Depends(users_perm), db: Session = Depends(get_db)):
+    try:
+        delivery_status = invitation_service.create_and_send_invitation(
+            db,
+            user_id=user_id,
+            actor_id=actor,
+            is_resend=True,
+        )
+    except InvitationNotFoundError as e:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except InvitationStateError as e:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except InvitationRateLimitError as e:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
+    refreshed = admin_service.get_user_with_status(db, user_id)
+    return {
+        "user": refreshed,
+        "invitation_status": refreshed["invitation_status"],
+        "invitation_delivery_status": delivery_status,
+    }
 
 
 @router.patch("/users/{user_id}", response_model=AdminUserResponse, summary="Edit user, role, region, active")

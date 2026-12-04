@@ -14,19 +14,35 @@ and must stay off in production.
 import os
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.governance import Role, User, UserRole
-from app.schemas.auth import AuthConfigResponse, AuthUser, DemoLoginRequest, DemoRole, LoginRequest, TokenResponse
-from app.services import permission_service
+from app.schemas.auth import (
+    AuthConfigResponse,
+    AuthUser,
+    DemoLoginRequest,
+    DemoRole,
+    InvitationAcceptRequest,
+    InvitationAcceptResponse,
+    InvitationVerifyRequest,
+    InvitationVerifyResponse,
+    LoginRequest,
+    TokenResponse,
+)
+from app.services import invitation_service, permission_service
 from app.services.authentication import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
     create_access_token,
     normalize_email,
     verify_password,
+)
+from app.services.invitation_service import (
+    InvalidInvitationError,
+    InvitationRateLimitError,
+    PasswordPolicyError,
 )
 
 router = APIRouter()
@@ -125,3 +141,28 @@ def me(acting_user_id=Depends(permission_service.get_acting_user_id), db: Sessio
 def logout():
     """Tokens are stateless JWTs: the client discards its token. Nothing is stored server-side."""
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/invitation/verify", response_model=InvitationVerifyResponse, summary="Verify an account invitation token")
+def verify_invitation(payload: InvitationVerifyRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        invitation_service.check_public_rate_limit(client_ip, "invitation_verify")
+        return invitation_service.verify_invitation_token(db, payload.token)
+    except InvitationRateLimitError as e:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
+    except InvalidInvitationError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post("/invitation/accept", response_model=InvitationAcceptResponse, summary="Set password using an invitation token")
+def accept_invitation(payload: InvitationAcceptRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        invitation_service.check_public_rate_limit(client_ip, "invitation_accept")
+        user = invitation_service.accept_invitation_token(db, payload.token, payload.password)
+        return InvitationAcceptResponse(message="Password created. Please sign in.", email=user.email)
+    except InvitationRateLimitError as e:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
+    except (PasswordPolicyError, InvalidInvitationError) as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

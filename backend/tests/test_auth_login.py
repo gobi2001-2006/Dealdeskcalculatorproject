@@ -18,7 +18,11 @@ from app.main import app
 from app.models.admin import RolePermission
 from app.models.governance import Role, User, UserRole
 from app.services.admin_service import NO_LOGIN_PASSWORD
-from app.services.authentication import hash_password
+from app.services.authentication import (
+    create_access_token,
+    decode_access_token,
+    hash_password,
+)
 
 PASSWORD = "Fixture-Pass-123"
 
@@ -157,3 +161,36 @@ def test_demo_login_when_enabled_signs_in_an_existing_user_with_that_role(env, m
 
 def test_logout_is_accepted(env):
     assert env.client.post("/api/auth/logout").status_code == 204
+
+
+def test_jwt_secret_required_outside_automated_tests(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
+        create_access_token({"sub": "1"})
+    with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
+        decode_access_token("any.jwt.token")
+
+    monkeypatch.setenv("JWT_SECRET_KEY", "CHANGE_ME_GENERATE_A_STRONG_RANDOM_SECRET")
+    with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
+        create_access_token({"sub": "1"})
+
+
+def test_jwt_uses_ephemeral_secret_in_pytest_when_unset(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    token = create_access_token({"sub": "7", "role": "sales_lead"})
+    payload = decode_access_token(token)
+    assert payload["sub"] == "7"
+    assert payload["role"] == "sales_lead"
+
+
+def test_jwt_preserves_behavior_when_configured_secret_is_present(env, monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "unit-test-configured-jwt-secret-0123456789")
+    token = _login(env, "admin@example.test").json()["access_token"]
+    payload = decode_access_token(token)
+    assert payload["sub"] == "1"
+    assert env.client.get("/api/auth/me", headers=_bearer(token)).status_code == 200
+
+    # Tokens signed under another secret fail verification once JWT_SECRET_KEY changes.
+    monkeypatch.setenv("JWT_SECRET_KEY", "different-unit-test-jwt-secret-9876543210")
+    assert env.client.get("/api/auth/me", headers=_bearer(token)).status_code == 401

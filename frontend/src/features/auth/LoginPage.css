@@ -467,3 +467,76 @@
     text-align: center;
   }
 }
+
+/* ── Password setup (invitation) extensions ─────────────────────────────── */
+.login-btn-link {
+  text-decoration: none;
+}
+
+.login-readonly {
+  background: var(--info-bg);
+  border: 1px solid var(--info-line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-readonly__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.login-readonly__label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.login-readonly__value {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.login-readonly__input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: 600 14.5px var(--body-font);
+  color: var(--text);
+  width: 100%;
+}
+
+.login-readonly__input:focus {
+  outline: none;
+}
+
+.login-reqs {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-req {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.login-req--met {
+  color: #15803d;
+  font-weight: 600;
+}

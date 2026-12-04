@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import apiClient from '../api/client'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RequireAuth } from '../features/auth/RequireAuth'
+import { SetPasswordPage } from '../features/auth/SetPasswordPage'
 import { clearSession, getSession, landingPathFor, saveSession } from '../auth/session'
 import { installFakeApi, httpError } from './fixtures/fakeApi'
 
@@ -276,6 +277,133 @@ describe('Route guard and session', () => {
     expect(landingPathFor({ permissions: ['admin.masters', 'admin.users'] })).toBe('/catalogue')
     expect(landingPathFor({ permissions: ['proposal.import_hubspot', 'admin.masters', 'admin.roles'] })).toBe('/catalogue')
     expect(landingPathFor({ permissions: ['proposal.view'] })).toBe('/proposals')
-    expect(landingPathFor({ permissions: [] })).toBe('/')
+    expect(landingPathFor({ permissions: [] })).toBe('/unauthorized')
+  })
+})
+
+describe('Auth redirect loop protection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    clearSession()
+    window.history.replaceState(null, '', '/')
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    window.history.replaceState(null, '', '/')
+  })
+
+  function renderAppRoutes(url = '/') {
+    return render(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/set-password" element={<SetPasswordPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/" element={<div data-testid="root-fallback">root</div>} />
+            <Route path="/unauthorized" element={null} />
+            <Route path="/proposals/import" element={<div data-testid="import-page">Import Workspace</div>} />
+            <Route path="/approvals" element={<div data-testid="approvals-page">Approvals Workspace</div>} />
+            <Route path="/catalogue" element={<div data-testid="catalogue-page">Catalogue Workspace</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('sends an authenticated user with empty permissions to Access Restricted without looping or calling /auth/config', async () => {
+    const emptyUser = { id: 9, full_name: 'No Role User', email: 'norole@myadrenalin.com', roles: [], role_labels: [], permissions: [] }
+    saveSession(tokenFor(emptyUser), false)
+    let meCalls = 0
+    let configCalls = 0
+    installFakeApi(apiClient, {
+      'GET /auth/me': () => {
+        meCalls += 1
+        return emptyUser
+      },
+      'GET /auth/config': () => {
+        configCalls += 1
+        return CONFIG_OFF
+      },
+    })
+
+    renderAppRoutes('/')
+
+    expect(await screen.findByRole('heading', { name: 'Access Restricted (403)' })).toBeInTheDocument()
+    expect(screen.getByText(/does not currently have any workspace permissions assigned/i)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /return to my workspace/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /sign out/i })).toBeInTheDocument()
+    expect(configCalls).toBe(0)
+    expect(meCalls).toBe(1)
+  })
+
+  it('stops a signed-in user with empty permissions visiting /login at Access Restricted without repeating auth requests', async () => {
+    const emptyUser = { id: 9, full_name: 'No Role User', email: 'norole@myadrenalin.com', roles: [], role_labels: [], permissions: [] }
+    saveSession(tokenFor(emptyUser), false)
+    let meCalls = 0
+    let configCalls = 0
+    installFakeApi(apiClient, {
+      'GET /auth/me': () => {
+        meCalls += 1
+        return emptyUser
+      },
+      'GET /auth/config': () => {
+        configCalls += 1
+        return CONFIG_OFF
+      },
+    })
+
+    renderAppRoutes('/login')
+
+    expect(await screen.findByRole('heading', { name: 'Access Restricted (403)' })).toBeInTheDocument()
+    expect(configCalls).toBe(0)
+    expect(meCalls).toBe(1)
+  })
+
+  it('routes an authenticated user with valid permissions from / and /login to their workspace', async () => {
+    saveSession(tokenFor(SALES), false)
+    let configCalls = 0
+    installFakeApi(apiClient, {
+      'GET /auth/me': () => SALES,
+      'GET /auth/config': () => {
+        configCalls += 1
+        return CONFIG_OFF
+      },
+    })
+
+    const first = renderAppRoutes('/')
+    expect(await screen.findByTestId('import-page')).toBeInTheDocument()
+    first.unmount()
+
+    saveSession(tokenFor(APPROVER), false)
+    renderAppRoutes('/login')
+    expect(await screen.findByTestId('approvals-page')).toBeInTheDocument()
+    expect(configCalls).toBe(0)
+  })
+
+  it('redirects an unauthenticated user visiting a protected route to /login', async () => {
+    vi.stubEnv('VITE_DEALDESK_USER_ID', '')
+    installFakeApi(apiClient, { 'GET /auth/config': () => CONFIG_OFF })
+
+    renderAppRoutes('/approvals')
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByTestId('approvals-page')).not.toBeInTheDocument()
+  })
+
+  it('allows an unauthenticated user to open /set-password directly', async () => {
+    vi.stubEnv('VITE_DEALDESK_USER_ID', '')
+    window.history.replaceState(null, '', '/set-password#token=invite-123')
+    installFakeApi(apiClient, {
+      'POST /auth/invitation/verify': () => ({
+        email: 'invited@myadrenalin.com',
+        full_name: 'Invited User',
+        role_labels: ['Sales'],
+      }),
+    })
+
+    renderAppRoutes('/set-password')
+
+    expect(await screen.findByRole('heading', { name: 'Welcome to Adrenalin Deal Desk' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/registered email/i)).toHaveValue('invited@myadrenalin.com')
   })
 })

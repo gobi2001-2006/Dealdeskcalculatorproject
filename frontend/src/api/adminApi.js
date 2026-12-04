@@ -21,6 +21,7 @@ export const adminApi = {
   createUser: (body) => data(apiClient.post('/admin/users', body)),
   updateUser: (id, body) => data(apiClient.patch(`/admin/users/${id}`, body)),
   deleteUser: (id) => data(apiClient.delete(`/admin/users/${id}`)),
+  resendInvitation: (id) => data(apiClient.post(`/admin/users/${id}/resend-invitation`)),
 
   listRegions: () => data(apiClient.get('/admin/regions')),
   createRegion: (body) => data(apiClient.post('/admin/regions', body)),
