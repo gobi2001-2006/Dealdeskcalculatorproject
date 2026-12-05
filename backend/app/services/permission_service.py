@@ -9,8 +9,9 @@ Acting user
 1. Signed in: the `Authorization: Bearer <token>` header (POST /api/auth/login). The token is a
    signed JWT whose `sub` is the user id. An invalid or expired token is rejected (401).
 2. Legacy / development: the `X-User-Id` header (the frontend sends VITE_DEALDESK_USER_ID when no
-   one is signed in). It identifies a user but is NOT authentication. Set
-   DEALDESK_ALLOW_USER_ID_HEADER=false in production so only signed-in users are accepted.
+   one is signed in). It identifies a user but is NOT authentication. It is disabled by
+   default (`DEALDESK_ALLOW_USER_ID_HEADER=false`); set `DEALDESK_ALLOW_USER_ID_HEADER=true`
+   explicitly only in local development if legacy header mode is needed.
 """
 
 import os
@@ -23,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.admin import RolePermission
 from app.models.governance import Role, User, UserRole
-from app.services.authentication import decode_access_token
+from app.services.authentication import authenticate_token_user
 
 # (code, category, label, description) in display order.
 PERMISSIONS: list[tuple[str, str, str, str]] = [
@@ -116,20 +117,21 @@ def any_admin_assigned(db: Session) -> bool:
 
 
 def user_id_header_allowed() -> bool:
-    """The unauthenticated X-User-Id header is accepted unless DEALDESK_ALLOW_USER_ID_HEADER is false."""
-    return os.getenv("DEALDESK_ALLOW_USER_ID_HEADER", "true").strip().lower() not in ("0", "false", "no", "off")
+    """The unauthenticated X-User-Id header is disabled by default; requires explicit opt-in."""
+    return os.getenv("DEALDESK_ALLOW_USER_ID_HEADER", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
 def get_acting_user_id(
     x_user_id: Optional[str] = Header(default=None, alias="X-User-Id"),
     authorization: Optional[str] = Header(default=None),
+    db: Session = Depends(get_db),
 ) -> Optional[int]:
     # 1. A signed-in user (Bearer token) always wins over the legacy header.
     if authorization and authorization.strip().lower().startswith("bearer "):
         token = authorization.strip()[7:].strip()
         try:
-            payload = decode_access_token(token)
-            return int(payload["sub"])
+            user = authenticate_token_user(db, token)
+            return user.id
         except (ValueError, KeyError, TypeError):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -173,7 +175,8 @@ def require_permission(permission: str, allow_bootstrap: bool = False):
         if acting_user_id is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="No acting user. Send the X-User-Id header (frontend: VITE_DEALDESK_USER_ID).",
+                detail="Authentication required. Please sign in or provide valid credentials.",
+                headers={"WWW-Authenticate": "Bearer"},
             )
         _active_user(db, acting_user_id)
         if permission not in user_permissions(db, acting_user_id):

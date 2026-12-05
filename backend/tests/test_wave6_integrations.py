@@ -73,9 +73,9 @@ def test_wave6_tables_registered():
 
 def test_total_tables_registered():
     """Total tables across all 6 waves (42) plus pricing_model_uoms (43) plus the 6 Phase 2 Admin
-    tables plus user_invitations (50) must equal exactly 50."""
-    assert len(Base.metadata.tables) == 50, (
-        f"Expected 50 tables, got {len(Base.metadata.tables)}"
+    tables plus user_invitations (50) plus password_reset_tokens (51) must equal exactly 51."""
+    assert len(Base.metadata.tables) == 51, (
+        f"Expected 51 tables, got {len(Base.metadata.tables)}"
     )
 
 

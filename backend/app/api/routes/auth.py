@@ -30,12 +30,18 @@ from app.schemas.auth import (
     InvitationVerifyRequest,
     InvitationVerifyResponse,
     LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetConfirmResponse,
+    PasswordResetRequest,
+    PasswordResetRequestResponse,
+    PasswordResetVerifyRequest,
+    PasswordResetVerifyResponse,
     TokenResponse,
 )
-from app.services import invitation_service, permission_service
+from app.services import invitation_service, password_reset_service, permission_service
 from app.services.authentication import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
-    create_access_token,
+    create_user_access_token,
     normalize_email,
     verify_password,
 )
@@ -43,6 +49,10 @@ from app.services.invitation_service import (
     InvalidInvitationError,
     InvitationRateLimitError,
     PasswordPolicyError,
+)
+from app.services.password_reset_service import (
+    InvalidPasswordResetError,
+    PasswordResetRateLimitError,
 )
 
 router = APIRouter()
@@ -72,7 +82,8 @@ def _auth_user(db: Session, user: User) -> AuthUser:
 def _issue(db: Session, user: User, remember_me: bool, method: str) -> TokenResponse:
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
-    token = create_access_token({"sub": str(user.id), "email": user.email, "method": method, "remember": remember_me})
+    db.refresh(user)
+    token = create_user_access_token(user, method=method, remember_me=remember_me)
     return TokenResponse(access_token=token, expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60, user=_auth_user(db, user))
 
 
@@ -83,7 +94,7 @@ def auth_config(db: Session = Depends(get_db)):
         demo_login_enabled=enabled,
         demo_roles=[DemoRole(code=r["code"], label=r["label"]) for r in permission_service.admin_roles(db)] if enabled else [],
         microsoft_sso_enabled=False,
-        password_reset_enabled=False,
+        password_reset_enabled=True,
     )
 
 
@@ -165,4 +176,54 @@ def accept_invitation(payload: InvitationAcceptRequest, request: Request, db: Se
     except InvitationRateLimitError as e:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
     except (PasswordPolicyError, InvalidInvitationError) as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post(
+    "/password-reset/request",
+    response_model=PasswordResetRequestResponse,
+    summary="Request a self-service password reset email",
+)
+def request_password_reset(payload: PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    msg = password_reset_service.request_password_reset(
+        db,
+        email=payload.email,
+        client_key=client_ip,
+    )
+    return PasswordResetRequestResponse(message=msg)
+
+
+@router.post(
+    "/password-reset/verify",
+    response_model=PasswordResetVerifyResponse,
+    summary="Verify a password reset token",
+)
+def verify_password_reset(payload: PasswordResetVerifyRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        password_reset_service.check_reset_rate_limit(client_ip, "password_reset_verify")
+        return password_reset_service.verify_password_reset_token(db, payload.token)
+    except PasswordResetRateLimitError as e:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
+    except InvalidPasswordResetError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post(
+    "/password-reset/confirm",
+    response_model=PasswordResetConfirmResponse,
+    summary="Reset password using a valid reset token",
+)
+def confirm_password_reset(payload: PasswordResetConfirmRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        password_reset_service.check_reset_rate_limit(client_ip, "password_reset_confirm")
+        password_reset_service.confirm_password_reset(db, payload.token, payload.password)
+        return PasswordResetConfirmResponse(
+            message="Your password has been reset. Please sign in with your new password."
+        )
+    except PasswordResetRateLimitError as e:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
+    except (PasswordPolicyError, InvalidPasswordResetError) as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

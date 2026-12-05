@@ -543,10 +543,13 @@ def test_validation_7_unauthorized_users_cannot_import():
 # =============================================================================
 def test_validation_8_users_without_permission_receive_403(unprivileged_user):
     """User without 'proposal.import_hubspot' receives 403 Forbidden."""
+    from app.services.authentication import create_user_access_token
+
+    token = create_user_access_token(unprivileged_user)
     resp = client.post(
         "/api/integrations/hubspot/import",
         json={"hubspot_deal_id": "348515403454"},
-        headers={"X-User-Id": str(unprivileged_user.id)},
+        headers={"Authorization": f"Bearer {token}"},
     )
     assert resp.status_code == 403
     assert "proposal.import_hubspot" in resp.json()["detail"]

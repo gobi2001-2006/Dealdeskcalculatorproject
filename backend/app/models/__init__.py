@@ -67,6 +67,7 @@ from app.models.admin import (
     RolePermission,
 )
 from app.models.invitation import UserInvitation
+from app.models.password_reset import PasswordResetToken
 
 __all__ = [
     # Phase 2 — Admin module
@@ -77,6 +78,7 @@ __all__ = [
     "Region",
     "RolePermission",
     "UserInvitation",
+    "PasswordResetToken",
     "Base",
     # Wave 1 — Master data (in business flow order)
     "Currency",

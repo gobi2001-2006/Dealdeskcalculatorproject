@@ -17,6 +17,7 @@ database named "dealdesk_test", e.g.
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -43,6 +44,8 @@ def _validated_test_url() -> str | None:
 
 _TEST_URL = _validated_test_url()
 os.environ["DATABASE_URL"] = _TEST_URL or _UNREACHABLE_URL
+# Keep tests isolated from any local/dev JWT_SECRET_KEY in backend/.env (load_dotenv does not overwrite existing vars).
+os.environ.setdefault("JWT_SECRET_KEY", secrets.token_urlsafe(32))
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -99,8 +102,9 @@ def pg_seed_ids(pg_engine):
 
 
 @pytest.fixture()
-def pg_client(pg_engine):
+def pg_client(pg_engine, monkeypatch):
     """TestClient wired to the local PostgreSQL test database; cleans transactional tables afterwards."""
+    monkeypatch.setenv("DEALDESK_ALLOW_USER_ID_HEADER", "true")
     from fastapi.testclient import TestClient
     from sqlalchemy import text
     from sqlalchemy.orm import sessionmaker

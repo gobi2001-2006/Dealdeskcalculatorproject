@@ -265,13 +265,15 @@ export function LoginPage() {
               <button
                 type="button"
                 className="login-link"
-                onClick={() =>
-                  setNotice(
-                    config?.password_reset_enabled
-                      ? ''
-                      : 'Password reset is not set up yet. Ask your Deal Desk administrator to reset your password.',
-                  )
-                }
+                onClick={() => {
+                  if (config?.password_reset_enabled) {
+                    navigate('/forgot-password', {
+                      state: email.trim() ? { prefillEmail: email.trim() } : undefined,
+                    })
+                    return
+                  }
+                  setNotice('Password reset is not set up yet. Ask your Deal Desk administrator to reset your password.')
+                }}
               >
                 Forgot password?
               </button>

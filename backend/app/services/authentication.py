@@ -19,6 +19,7 @@ import jwt
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480"))  # 8 hours
+MIN_JWT_SECRET_BYTES = 32
 
 _PLACEHOLDER_SECRETS = {
     "CHANGE_ME_GENERATE_A_STRONG_RANDOM_SECRET",
@@ -29,10 +30,14 @@ _EPHEMERAL_TEST_SECRET: Optional[str] = None
 
 
 def get_jwt_secret() -> str:
-    """Return configured JWT_SECRET_KEY, or an ephemeral in-memory secret under automated tests."""
+    """Return configured JWT_SECRET_KEY (>= 32 bytes), or an ephemeral test secret under pytest."""
     global _EPHEMERAL_TEST_SECRET
     configured = (os.getenv("JWT_SECRET_KEY") or "").strip()
     if configured and configured.upper() not in _PLACEHOLDER_SECRETS:
+        if len(configured.encode("utf-8")) < MIN_JWT_SECRET_BYTES:
+            raise RuntimeError(
+                f"JWT_SECRET_KEY must be at least {MIN_JWT_SECRET_BYTES} bytes (256 bits) for HS256."
+            )
         return configured
     if os.getenv("PYTEST_CURRENT_TEST"):
         with _EPHEMERAL_LOCK:
@@ -41,7 +46,7 @@ def get_jwt_secret() -> str:
             return _EPHEMERAL_TEST_SECRET
     raise RuntimeError(
         "JWT_SECRET_KEY is required outside automated tests. "
-        "Set a strong random JWT_SECRET_KEY in backend/.env before starting the server."
+        "Set a strong random JWT_SECRET_KEY (>= 32 bytes) in backend/.env before starting the server."
     )
 
 SENSITIVE_FIELD_PATTERNS = {
@@ -101,12 +106,70 @@ def create_access_token(
     return jwt.encode(to_encode, get_jwt_secret(), algorithm=ALGORITHM)
 
 
+def create_user_access_token(
+    user: Any,
+    *,
+    method: str = "password",
+    remember_me: bool = False,
+    expires_delta: Optional[timedelta] = None,
+) -> str:
+    """Create signed HS256 JWT bound to the DB User's current token_version (`tv`)."""
+    tv = getattr(user, "token_version", None)
+    if type(tv) is not int or tv < 1:
+        raise ValueError("User has an invalid token_version")
+    return create_access_token(
+        {
+            "sub": str(user.id),
+            "email": user.email,
+            "method": method,
+            "remember": remember_me,
+            "tv": tv,
+        },
+        expires_delta=expires_delta,
+    )
+
+
 def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate JWT access token."""
     try:
         return jwt.decode(token, get_jwt_secret(), algorithms=[ALGORITHM])
     except jwt.PyJWTError as e:
         raise ValueError("Invalid or expired authentication token") from e
+
+
+def authenticate_token_user(db: Any, token: str) -> Any:
+    """Decode JWT and verify active DB User existence and matching `tv` == User.token_version."""
+    from sqlalchemy import select
+
+    from app.models.governance import User
+
+    payload = decode_access_token(token)
+    sub = payload.get("sub")
+    if sub is None or isinstance(sub, bool):
+        raise ValueError("Invalid or expired authentication token")
+    try:
+        user_id = int(sub)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Invalid or expired authentication token") from exc
+
+    tv = payload.get("tv")
+    if type(tv) is not int:
+        raise ValueError("Invalid or expired authentication token")
+
+    user = (
+        db.execute(
+            select(User)
+            .where(User.id == user_id)
+            .execution_options(populate_existing=True)
+        )
+        .scalars()
+        .first()
+    )
+    if user is None or not user.is_active:
+        raise ValueError("Invalid or expired authentication token")
+    if type(user.token_version) is not int or tv != user.token_version:
+        raise ValueError("Invalid or expired authentication token")
+    return user
 
 
 def redact_sensitive_data(payload: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:

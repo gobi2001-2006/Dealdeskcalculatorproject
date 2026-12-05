@@ -50,6 +50,7 @@ def main() -> None:
             sys.exit("The passwords do not match. Nothing was changed.")
 
         user.password_hash = hash_password(password)
+        user.token_version = (user.token_version or 1) + 1
         db.commit()
     print(f"Password set for {email}. They can now sign in on the login page.")
 

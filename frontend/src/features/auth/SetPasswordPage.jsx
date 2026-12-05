@@ -4,29 +4,17 @@ import { Check, Circle, Eye, EyeOff } from 'lucide-react'
 import { AdrenalinLogo } from './AdrenalinLogo'
 import { BRAND_RING } from '../../components/brand/brandColors'
 import { acceptInvitation, verifyInvitation } from '../../api/authApi'
+import {
+  buildPasswordRules,
+  readTokenFromHash,
+  requestErrorMessage,
+  scrubUrlHash,
+  validatePasswordInputs,
+} from './passwordUtils'
 import './LoginPage.css'
 
 const INVALID_INVITE_MESSAGE =
   'This invitation link is invalid or has expired. Please contact your administrator and request a new invitation.'
-
-function readTokenFromHash() {
-  if (typeof window === 'undefined') return ''
-  const raw = window.location.hash || ''
-  if (!raw || raw === '#') return ''
-  const params = new URLSearchParams(raw.replace(/^#/, ''))
-  return (params.get('token') || '').trim()
-}
-
-function utf8ByteLength(value) {
-  return new TextEncoder().encode(value).length
-}
-
-function requestErrorMessage(error, fallback) {
-  const detail = error?.response?.data?.detail
-  if (typeof detail === 'string' && detail.trim()) return detail
-  if (!error?.response) return 'Cannot reach the Deal Desk server. Check your connection and try again.'
-  return fallback
-}
 
 export function SetPasswordPage() {
   const navigate = useNavigate()
@@ -48,9 +36,7 @@ export function SetPasswordPage() {
   const passwordRef = useRef(null)
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hash) {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
-    }
+    scrubUrlHash()
     if (!token) {
       setVerifying(false)
       setInvalidMessage(INVALID_INVITE_MESSAGE)
@@ -82,48 +68,13 @@ export function SetPasswordPage() {
     }
   }, [token])
 
-  const rules = useMemo(() => {
-    const emailNorm = (invitee?.email || '').trim().toLowerCase()
-    const trimmed = password.trim()
-    const bytes = utf8ByteLength(password)
-    return [
-      { key: 'minLength', label: 'Minimum 10 characters', met: password.length >= 10 },
-      { key: 'maxBytes', label: 'Maximum 72 UTF-8 bytes', met: password.length > 0 && bytes <= 72 },
-      { key: 'notBlank', label: 'Password cannot be blank', met: trimmed.length > 0 },
-      {
-        key: 'notEmail',
-        label: 'Password cannot be the same as the email address',
-        met: password.length > 0 && (!emailNorm || trimmed.toLowerCase() !== emailNorm),
-      },
-      {
-        key: 'matches',
-        label: 'Both password fields must match',
-        met: password.length > 0 && confirmPassword.length > 0 && password === confirmPassword,
-      },
-    ]
-  }, [password, confirmPassword, invitee])
+  const rules = useMemo(
+    () => buildPasswordRules({ password, confirmPassword, email: invitee?.email || '' }),
+    [password, confirmPassword, invitee],
+  )
 
   const validate = () => {
-    const errors = {}
-    const bytes = utf8ByteLength(password)
-    const emailNorm = (invitee?.email || '').trim().toLowerCase()
-
-    if (!password || !password.trim()) {
-      errors.password = 'Password cannot be blank.'
-    } else if (password.length < 10) {
-      errors.password = 'Password must be at least 10 characters long.'
-    } else if (bytes > 72) {
-      errors.password = 'Password must not exceed 72 UTF-8 bytes.'
-    } else if (emailNorm && password.trim().toLowerCase() === emailNorm) {
-      errors.password = 'Password cannot be the same as your email address.'
-    }
-
-    if (!confirmPassword) {
-      errors.confirmPassword = 'Confirm your password.'
-    } else if (password !== confirmPassword) {
-      errors.confirmPassword = 'Passwords do not match.'
-    }
-
+    const errors = validatePasswordInputs({ password, confirmPassword, email: invitee?.email || '' })
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }

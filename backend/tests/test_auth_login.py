@@ -129,8 +129,16 @@ def test_me_requires_a_signed_in_user(env):
     assert env.client.get("/api/auth/me").status_code == 401
 
 
-def test_legacy_user_id_header_can_be_switched_off(env, monkeypatch):
-    assert env.client.get("/api/admin/users", headers={"X-User-Id": "1"}).status_code == 200  # default: kept
+def test_legacy_user_id_header_disabled_by_default_and_requires_opt_in(env, monkeypatch):
+    # Disabled by default when DEALDESK_ALLOW_USER_ID_HEADER is unset
+    assert env.client.get("/api/admin/users", headers={"X-User-Id": "1"}).status_code == 401
+    assert env.client.get("/api/auth/me", headers={"X-User-Id": "1"}).status_code == 401
+
+    # Explicit opt-in enables legacy header only when configured
+    monkeypatch.setenv("DEALDESK_ALLOW_USER_ID_HEADER", "true")
+    assert env.client.get("/api/admin/users", headers={"X-User-Id": "1"}).status_code == 200
+
+    # Explicit disable keeps it off; Bearer JWT continues working
     monkeypatch.setenv("DEALDESK_ALLOW_USER_ID_HEADER", "false")
     assert env.client.get("/api/admin/users", headers={"X-User-Id": "1"}).status_code == 401
     token = _login(env, "admin@example.test").json()["access_token"]
@@ -140,7 +148,7 @@ def test_legacy_user_id_header_can_be_switched_off(env, monkeypatch):
 def test_demo_login_does_not_exist_unless_enabled(env):
     cfg = env.client.get("/api/auth/config").json()
     assert cfg == {"password_login": True, "demo_login_enabled": False, "demo_roles": [],
-                   "microsoft_sso_enabled": False, "password_reset_enabled": False}
+                   "microsoft_sso_enabled": False, "password_reset_enabled": True}
     assert env.client.post("/api/auth/demo-login", json={"role_code": "admin"}).status_code == 404
 
 
@@ -175,6 +183,14 @@ def test_jwt_secret_required_outside_automated_tests(monkeypatch):
     with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
         create_access_token({"sub": "1"})
 
+    # Reject short secrets (< 32 bytes) both outside tests and when explicitly configured
+    monkeypatch.setenv("JWT_SECRET_KEY", "too-short-12")
+    with pytest.raises(RuntimeError, match="32 bytes"):
+        create_access_token({"sub": "1"})
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "dummy")
+    with pytest.raises(RuntimeError, match="32 bytes"):
+        create_access_token({"sub": "1"})
+
 
 def test_jwt_uses_ephemeral_secret_in_pytest_when_unset(monkeypatch):
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
@@ -194,3 +210,88 @@ def test_jwt_preserves_behavior_when_configured_secret_is_present(env, monkeypat
     # Tokens signed under another secret fail verification once JWT_SECRET_KEY changes.
     monkeypatch.setenv("JWT_SECRET_KEY", "different-unit-test-jwt-secret-9876543210")
     assert env.client.get("/api/auth/me", headers=_bearer(token)).status_code == 401
+
+
+def test_jwt_contains_db_token_version_for_login_and_demo_login(env, monkeypatch):
+    with env.Session() as s:
+        admin = s.get(User, 1)
+        admin.token_version = 4
+        s.commit()
+
+    login_res = _login(env, "admin@example.test", remember=True)
+    assert login_res.status_code == 200
+    login_tok = login_res.json()["access_token"]
+    payload = decode_access_token(login_tok)
+    assert payload["sub"] == "1"
+    assert payload["email"] == "admin@example.test"
+    assert payload["method"] == "password"
+    assert payload["remember"] is True
+    assert payload["tv"] == 4
+    assert "exp" in payload and "iat" in payload
+
+    monkeypatch.setenv("DEALDESK_DEMO_LOGIN", "true")
+    demo_res = env.client.post("/api/auth/demo-login", json={"role_code": "sales_lead"})
+    assert demo_res.status_code == 200
+    demo_payload = decode_access_token(demo_res.json()["access_token"])
+    assert demo_payload["sub"] == "2"
+    assert demo_payload["method"] == "demo"
+    assert demo_payload["tv"] == 1
+
+
+def test_jwt_validation_rejects_missing_stale_future_invalid_inactive_and_unknown_users(env):
+    from datetime import timedelta
+
+    valid_tok = _login(env, "admin@example.test").json()["access_token"]
+    assert env.client.get("/api/auth/me", headers=_bearer(valid_tok)).status_code == 200
+    assert env.client.get("/api/admin/users", headers=_bearer(valid_tok)).status_code == 200
+
+    # Missing tv (pre-feature legacy token) and non-integer tv values must all be rejected
+    bad_tokens = [
+        create_access_token({"sub": "1", "email": "admin@example.test"}),  # no tv
+        create_access_token({"sub": "1", "tv": None}),
+        create_access_token({"sub": "1", "tv": "1"}),
+        create_access_token({"sub": "1", "tv": True}),
+        create_access_token({"sub": "1", "tv": 1.5}),
+        create_access_token({"sub": "1", "tv": 0}),   # outdated
+        create_access_token({"sub": "1", "tv": 99}),  # future
+        create_access_token({"sub": "999999", "tv": 1}),  # nonexistent user
+        create_access_token({"sub": "1", "tv": 1}, expires_delta=timedelta(seconds=-10)),  # expired
+        "malformed.jwt.value",
+    ]
+    for tok in bad_tokens:
+        assert env.client.get("/api/auth/me", headers=_bearer(tok)).status_code == 401
+        assert env.client.get("/api/admin/users", headers=_bearer(tok)).status_code == 401
+
+    # Deactivating the user immediately rejects their previously valid JWT on all routes
+    with env.Session() as s:
+        admin = s.get(User, 1)
+        admin.is_active = False
+        s.commit()
+    assert env.client.get("/api/auth/me", headers=_bearer(valid_tok)).status_code == 401
+    assert env.client.get("/api/admin/users", headers=_bearer(valid_tok)).status_code == 401
+
+
+def test_session_invalidation_when_password_changes(env):
+    old_tok = _login(env, "admin@example.test").json()["access_token"]
+    assert env.client.get("/api/auth/me", headers=_bearer(old_tok)).status_code == 200
+    assert env.client.get("/api/admin/users", headers=_bearer(old_tok)).status_code == 200
+
+    new_pass = "Rotated-Admin-Pass-2026!"
+    with env.Session() as s:
+        admin = s.get(User, 1)
+        before_tv = admin.token_version
+        admin.password_hash = hash_password(new_pass)
+        admin.token_version = before_tv + 1
+        s.commit()
+        assert admin.token_version == before_tv + 1
+
+    # Old token immediately rejected
+    assert env.client.get("/api/auth/me", headers=_bearer(old_tok)).status_code == 401
+    assert env.client.get("/api/admin/users", headers=_bearer(old_tok)).status_code == 401
+
+    # Old password fails; new password signs in with incremented tv
+    assert _login(env, "admin@example.test", PASSWORD).status_code == 401
+    new_tok = _login(env, "admin@example.test", new_pass).json()["access_token"]
+    assert decode_access_token(new_tok)["tv"] == 2
+    assert env.client.get("/api/auth/me", headers=_bearer(new_tok)).status_code == 200
+    assert env.client.get("/api/admin/users", headers=_bearer(new_tok)).status_code == 200

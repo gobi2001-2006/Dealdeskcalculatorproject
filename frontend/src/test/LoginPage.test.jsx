@@ -5,6 +5,8 @@ import apiClient from '../api/client'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RequireAuth } from '../features/auth/RequireAuth'
 import { SetPasswordPage } from '../features/auth/SetPasswordPage'
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { clearSession, getSession, landingPathFor, saveSession } from '../auth/session'
 import { installFakeApi, httpError } from './fixtures/fakeApi'
 
@@ -172,6 +174,23 @@ describe('Login page', () => {
     expect(getSession()).toBeNull()
   })
 
+  it('navigates to /forgot-password when password_reset_enabled is true', async () => {
+    installFakeApi(apiClient, { 'GET /auth/config': () => ({ ...CONFIG_OFF, password_reset_enabled: true }) })
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(emailInput(), { target: { value: 'user@myadrenalin.com' } })
+    await waitFor(() => expect(apiClient.get).toHaveBeenCalledWith('/auth/config'))
+    fireEvent.click(screen.getByRole('button', { name: /forgot password/i }))
+    expect(await screen.findByRole('heading', { name: 'Forgot your password?' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/work email/i)).toHaveValue('user@myadrenalin.com')
+  })
+
   it('offers the seven demo roles only when the server enables demo sign-in', async () => {
     const api = installFakeApi(apiClient, {
       'GET /auth/config': () => ({ ...CONFIG_OFF, demo_login_enabled: true, demo_roles: DEMO_ROLES }),
@@ -298,6 +317,8 @@ describe('Auth redirect loop protection', () => {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/set-password" element={<SetPasswordPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route element={<RequireAuth />}>
             <Route path="/" element={<div data-testid="root-fallback">root</div>} />
             <Route path="/unauthorized" element={null} />

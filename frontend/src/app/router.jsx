@@ -14,6 +14,8 @@ import { AdminPage } from '../features/admin/AdminPage'
 import { NotFoundPage } from '../features/notfound/NotFoundPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { SetPasswordPage } from '../features/auth/SetPasswordPage'
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { RequireAuth } from '../features/auth/RequireAuth'
 
 // Application pages: all behind the sign-in guard (RequireAuth).
@@ -120,6 +122,8 @@ export const appRoutes = [
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/set-password', element: <SetPasswordPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
   { element: <RequireAuth />, children: appRoutes },
 ])
 

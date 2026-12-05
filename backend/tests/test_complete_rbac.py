@@ -633,11 +633,13 @@ def test_16_token_impersonation_prevention(rbac_env):
 
 
 # -----------------------------------------------------------------------------
-# Scenario 17: DEALDESK_ALLOW_USER_ID_HEADER=false test: X-User-Id rejected without valid Bearer token
+# Scenario 17: DEALDESK_ALLOW_USER_ID_HEADER disabled by default & when false
 # -----------------------------------------------------------------------------
 def test_17_allow_user_id_header_switch(rbac_env, monkeypatch):
-    monkeypatch.setenv("DEALDESK_ALLOW_USER_ID_HEADER", "false")
+    # Disabled by default (when unset)
+    assert rbac_env.client.get("/api/admin/users", headers={"X-User-Id": "1"}).status_code == 401
 
+    monkeypatch.setenv("DEALDESK_ALLOW_USER_ID_HEADER", "false")
     # Header-only authentication rejected
     res = rbac_env.client.get("/api/admin/users", headers={"X-User-Id": "1"})
     assert res.status_code == 401

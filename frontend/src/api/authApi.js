@@ -38,3 +38,22 @@ export async function acceptInvitation({ token, password }) {
   const res = await apiClient.post('/auth/invitation/accept', { token, password })
   return res.data
 }
+
+export async function requestPasswordReset(email) {
+  const res = await apiClient.post('/auth/password-reset/request', { email })
+  return res.data
+}
+
+export async function verifyPasswordReset(token) {
+  const res = await apiClient.post('/auth/password-reset/verify', { token })
+  return res.data
+}
+
+export async function confirmPasswordReset(token, password) {
+  const payload =
+    typeof token === 'object' && token !== null
+      ? { token: token.token, password: token.password }
+      : { token, password }
+  const res = await apiClient.post('/auth/password-reset/confirm', payload)
+  return res.data
+}

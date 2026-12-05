@@ -56,7 +56,7 @@ class AuthConfigResponse(BaseModel):
     demo_login_enabled: bool = Field(..., description="Only true when DEALDESK_DEMO_LOGIN is set (development / testing)")
     demo_roles: List[DemoRole] = Field(default_factory=list)
     microsoft_sso_enabled: bool = Field(..., description="Microsoft Entra ID sign-in is not configured in this application")
-    password_reset_enabled: bool = Field(..., description="No password-reset service exists yet")
+    password_reset_enabled: bool = Field(..., description="Whether self-service password reset is enabled")
 
 
 class InvitationVerifyRequest(BaseModel):
@@ -78,3 +78,40 @@ class InvitationAcceptRequest(BaseModel):
 class InvitationAcceptResponse(BaseModel):
     message: str
     email: str
+
+
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    email: str = Field(..., min_length=3, max_length=255, description="Work email address")
+
+    @field_validator("email")
+    @classmethod
+    def email_format(cls, v: str) -> str:
+        if not _EMAIL.match(v):
+            raise ValueError("Enter a valid email address.")
+        return v
+
+
+class PasswordResetRequestResponse(BaseModel):
+    message: str
+
+
+class PasswordResetVerifyRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    token: str = Field(..., max_length=512, description="Password reset token")
+
+
+class PasswordResetVerifyResponse(BaseModel):
+    valid: bool = True
+    message: str
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str = Field(..., max_length=512, description="Password reset token")
+    password: str = Field(..., max_length=256, description="New account password (never logged)")
+
+
+class PasswordResetConfirmResponse(BaseModel):
+    message: str

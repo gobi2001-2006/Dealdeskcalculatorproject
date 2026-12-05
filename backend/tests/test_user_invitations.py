@@ -583,3 +583,60 @@ def test_concurrent_acceptance_and_resend_sqlite(tmp_path, monkeypatch):
     assert accept_results.count("accepted") == 1
     assert accept_results.count("rejected") == 3
     engine.dispose()
+
+
+def test_invitation_acceptance_increments_token_version_and_invalidates_prior_sessions(inv_env, monkeypatch):
+    from app.services.authentication import decode_access_token
+
+    sent = _enable_smtp(monkeypatch)
+    admin_tok = _login(inv_env.client, "admin@example.test", ADMIN_PASS)
+
+    create_res = inv_env.client.post(
+        "/api/admin/users",
+        json={"full_name": "Cara CFO", "email": "cara.cfo@example.test", "role": "cfo"},
+        headers=_bearer(admin_tok),
+    )
+    assert create_res.status_code == 201
+    uid = create_res.json()["id"]
+    raw_token = _extract_token(sent[-1]["text_body"])
+
+    with inv_env.Session() as db:
+        assert db.get(User, uid).token_version == 1
+
+    # Simulate a pre-acceptance session (e.g. demo login) for the invited user
+    monkeypatch.setenv("DEALDESK_DEMO_LOGIN", "true")
+    pre_res = inv_env.client.post("/api/auth/demo-login", json={"role_code": "cfo"})
+    assert pre_res.status_code == 200
+    pre_tok = pre_res.json()["access_token"]
+    assert decode_access_token(pre_tok)["tv"] == 1
+    assert inv_env.client.get("/api/auth/me", headers=_bearer(pre_tok)).status_code == 200
+
+    # Verification works and does not alter token_version
+    assert inv_env.client.post("/api/auth/invitation/verify", json={"token": raw_token}).status_code == 200
+    with inv_env.Session() as db:
+        assert db.get(User, uid).token_version == 1
+
+    # Failed password validation must NOT increment token_version
+    bad_accept = inv_env.client.post(
+        "/api/auth/invitation/accept",
+        json={"token": raw_token, "password": "short"},
+    )
+    assert bad_accept.status_code == 400
+    with inv_env.Session() as db:
+        assert db.get(User, uid).token_version == 1
+
+    # Valid acceptance establishes password, increments token_version exactly once, and invalidates pre_tok
+    good_accept = inv_env.client.post(
+        "/api/auth/invitation/accept",
+        json={"token": raw_token, "password": VALID_NEW_PASS},
+    )
+    assert good_accept.status_code == 200
+    with inv_env.Session() as db:
+        assert db.get(User, uid).token_version == 2
+
+    assert inv_env.client.get("/api/auth/me", headers=_bearer(pre_tok)).status_code == 401
+
+    # Sign in with the newly set password and verify new tv
+    new_tok = _login(inv_env.client, "cara.cfo@example.test", VALID_NEW_PASS)
+    assert decode_access_token(new_tok)["tv"] == 2
+    assert inv_env.client.get("/api/auth/me", headers=_bearer(new_tok)).status_code == 200

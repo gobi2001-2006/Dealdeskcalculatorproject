@@ -21,7 +21,7 @@ import smtplib
 import ssl
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -77,17 +77,32 @@ class InvitationRateLimitError(InvitationError):
 
 
 class _SlidingWindowLimiter:
-    """Thread-safe in-memory sliding-window rate limiter."""
+    """Thread-safe bounded in-memory sliding-window rate limiter."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_keys: int = 4096) -> None:
         self._lock = threading.Lock()
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._max_keys = max_keys
+        self._hits: OrderedDict[str, deque[float]] = OrderedDict()
 
     def check_and_record(self, key: str, max_attempts: int, window_seconds: int) -> bool:
         now = time.monotonic()
         cutoff = now - window_seconds
         with self._lock:
-            bucket = self._hits[key]
+            bucket = self._hits.get(key)
+            if bucket is None:
+                if len(self._hits) >= self._max_keys:
+                    stale = [
+                        k for k, dq in self._hits.items()
+                        if not dq or dq[-1] <= cutoff
+                    ]
+                    for k in stale:
+                        del self._hits[k]
+                    while len(self._hits) >= self._max_keys:
+                        self._hits.popitem(last=False)
+                bucket = deque()
+                self._hits[key] = bucket
+            else:
+                self._hits.move_to_end(key)
             while bucket and bucket[0] <= cutoff:
                 bucket.popleft()
             if len(bucket) >= max_attempts:
@@ -102,15 +117,25 @@ class _SlidingWindowLimiter:
 
 _public_rate_limiter = _SlidingWindowLimiter()
 _user_locks_guard = threading.Lock()
-_user_locks: dict[int, threading.Lock] = {}
+_user_locks: OrderedDict[int, threading.Lock] = OrderedDict()
+_MAX_USER_LOCKS = 4096
 
 
 def _user_tx_lock(user_id: int) -> threading.Lock:
     with _user_locks_guard:
         lock = _user_locks.get(user_id)
-        if lock is None:
-            lock = threading.Lock()
-            _user_locks[user_id] = lock
+        if lock is not None:
+            _user_locks.move_to_end(user_id)
+            return lock
+        if len(_user_locks) >= _MAX_USER_LOCKS:
+            for uid in list(_user_locks):
+                candidate = _user_locks[uid]
+                if not candidate.locked():
+                    del _user_locks[uid]
+                    if len(_user_locks) < _MAX_USER_LOCKS:
+                        break
+        lock = threading.Lock()
+        _user_locks[user_id] = lock
         return lock
 
 
@@ -227,11 +252,10 @@ def validate_password_policy(password: str, email: Optional[str] = None) -> None
 
 
 def _redact_secrets(text: str, *secrets_to_strip: str) -> str:
-    """Strip any secret token, URL, or credential from error/log text."""
+    """Strip any secret token, URL, or credential from error/log text (longest first)."""
     sanitized = text or ""
-    for secret in secrets_to_strip:
-        if secret:
-            sanitized = sanitized.replace(secret, "[REDACTED]")
+    for secret in sorted((s for s in secrets_to_strip if s), key=len, reverse=True):
+        sanitized = sanitized.replace(secret, "[REDACTED]")
     return sanitized
 
 
@@ -523,6 +547,58 @@ def account_invitation_statuses_for_users(
     }
 
 
+def deliver_email_via_smtp(
+    *,
+    config: SmtpConfig,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+    secrets_to_redact: tuple[str, ...] = (),
+    context_label: str = "Email",
+    smtp_sender: Optional[Callable[..., None]] = None,
+) -> tuple[str, Optional[str]]:
+    """Shared SMTP TLS delivery helper returning (delivery_status, sanitized_error)."""
+    if not config.is_smtp_configured and smtp_sender is None:
+        return (
+            "simulated",
+            f"SMTP settings are not configured; {context_label.lower()} email was simulated (no email was sent).",
+        )
+
+    if not config.frontend_base_url or not config.frontend_base_url.lower().startswith(("http://", "https://")):
+        return (
+            "failed",
+            f"FRONTEND_BASE_URL must be configured with http:// or https:// to send {context_label.lower()} emails.",
+        )
+
+    try:
+        if smtp_sender is not None:
+            smtp_sender(
+                config=config,
+                to_email=to_email,
+                subject=subject,
+                text_body=text_body,
+                html_body=html_body,
+            )
+        else:
+            _send_smtp_tls(
+                config=config,
+                to_email=to_email,
+                subject=subject,
+                text_body=text_body,
+                html_body=html_body,
+            )
+        return "sent", None
+    except Exception as exc:
+        safe_err = _redact_secrets(
+            str(exc) or exc.__class__.__name__,
+            *secrets_to_redact,
+            config.password,
+        )
+        logger.warning("%s SMTP delivery failed for user email %s: %s", context_label, to_email, safe_err)
+        return "failed", f"Email delivery failed: {safe_err}"
+
+
 def _deliver_invitation_email(
     *,
     config: SmtpConfig,
@@ -559,34 +635,16 @@ def _deliver_invitation_email(
         expire_hours=expire_hours,
         expires_at=expires_at,
     )
-
-    try:
-        if smtp_sender is not None:
-            smtp_sender(
-                config=config,
-                to_email=to_email,
-                subject=INVITATION_SUBJECT,
-                text_body=text_body,
-                html_body=html_body,
-            )
-        else:
-            _send_smtp_tls(
-                config=config,
-                to_email=to_email,
-                subject=INVITATION_SUBJECT,
-                text_body=text_body,
-                html_body=html_body,
-            )
-        return "sent", None
-    except Exception as exc:
-        safe_err = _redact_secrets(
-            str(exc) or exc.__class__.__name__,
-            raw_token,
-            invitation_url,
-            config.password,
-        )
-        logger.warning("Invitation SMTP delivery failed for user email %s: %s", to_email, safe_err)
-        return "failed", f"Email delivery failed: {safe_err}"
+    return deliver_email_via_smtp(
+        config=config,
+        to_email=to_email,
+        subject=INVITATION_SUBJECT,
+        text_body=text_body,
+        html_body=html_body,
+        secrets_to_redact=(raw_token, invitation_url),
+        context_label="Invitation",
+        smtp_sender=smtp_sender,
+    )
 
 
 def create_and_send_invitation(
@@ -771,6 +829,7 @@ def accept_invitation_token(db: Session, raw_token: str, password: str) -> User:
             raise InvalidInvitationError(GENERIC_INVITATION_ERROR)
 
         user.password_hash = hashed
+        user.token_version = (user.token_version or 1) + 1
         revoke_open_invitations(
             db,
             user.id,

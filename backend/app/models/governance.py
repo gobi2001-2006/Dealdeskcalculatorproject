@@ -141,6 +141,13 @@ class User(Base):
         nullable=False,
         comment="Bcrypt or Argon2 password hash; never exposed in API schemas",
     )
+    token_version: Mapped[int] = mapped_column(
+        Integer,
+        default=1,
+        server_default=text("1"),
+        nullable=False,
+        comment="Monotonic session version; incremented on password reset/revocation to invalidate prior JWTs",
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
