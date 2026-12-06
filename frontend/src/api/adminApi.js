@@ -31,6 +31,8 @@ export const adminApi = {
   getMatrix: () => data(apiClient.get('/admin/roles-permissions')),
   saveMatrix: (grants) => data(apiClient.put('/admin/roles-permissions', { grants })),
   resetMatrix: () => data(apiClient.post('/admin/roles-permissions/reset')),
+  createRole: (body) => data(apiClient.post('/admin/roles', body)),
+  deleteRole: (code) => data(apiClient.delete(`/admin/roles/${encodeURIComponent(code)}`)),
 
   getWorkflow: () => data(apiClient.get('/admin/workflow')),
   saveWorkflow: (body) => data(apiClient.put('/admin/workflow', body)),

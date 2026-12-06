@@ -9,8 +9,7 @@ SMTP) can later replace `_deliver` without changing callers.
 
 Recipient resolution (role code in a rule -> people):
   sales          -> the proposal owner (deal owner, else the proposal creator)
-  business_head  -> the Business Head mapped to the proposal's Region (ADR); else an active
-                    Business Head whose user region matches
+  business_head  -> the active Business Head user whose region (Admin -> Users) is the proposal's Region (ADR)
   presales       -> active Presales users of the proposal's region
   legal/cfo/ccxo/admin -> active users holding that role (global)
 """
@@ -53,11 +52,23 @@ def render(template: str, context: dict[str, Any]) -> str:
     return _FIELD_RE.sub(sub, template or "")
 
 
+def recipient_role_codes(db: Session) -> list[str]:
+    """Recipient codes for email rules: the built-in ones, then every role an Admin added
+    (its users receive the email, like Legal or CFO)."""
+    from app.services.permission_service import ADMIN_ROLE_CODES, LEGACY_ROLE_CODES
+
+    added = [
+        c for c in db.execute(select(Role.code).order_by(Role.id)).scalars().all()
+        if c not in ADMIN_ROLE_CODES and c not in LEGACY_ROLE_CODES and c not in RECIPIENT_ROLES
+    ]
+    return RECIPIENT_ROLES + added
+
+
 def recipient_labels(db: Session) -> dict[str, str]:
     """Display names of the recipient codes, from the roles table ('sales' = the proposal owner)."""
     names = {r.code: r.name for r in db.execute(select(Role)).scalars().all()}
     out = {}
-    for code in RECIPIENT_ROLES:
+    for code in recipient_role_codes(db):
         role_code = "sales_lead" if code == "sales" else code
         name = names.get(role_code, code)
         out[code] = f"{name} (proposal owner)" if code == "sales" else name
@@ -127,13 +138,8 @@ def _users_with_role(db: Session, role_code: str) -> list[User]:
 
 
 def regional_business_head(db: Session, region: Optional[str]) -> Optional[User]:
-    """Business Head for a region: the Admin mapping first, then a BH user of that region."""
+    """Business Head for a region: the active Business Head user whose region (Admin -> Users) matches."""
     if region:
-        mapped = db.execute(
-            select(Region).where(func.lower(Region.name) == region.strip().lower(), Region.status == "active")
-        ).scalars().first()
-        if mapped is not None and mapped.business_head is not None and mapped.business_head.is_active:
-            return mapped.business_head
         for u in _users_with_role(db, "business_head"):
             if u.region and u.region.strip().lower() == region.strip().lower():
                 return u

@@ -10,7 +10,7 @@ const CEILINGS = [
   { key: 'gm_floor', label: 'Gross margin floor', hint: 'shown on Pricing screen' },
 ]
 
-const EMPTY_REGION = { name: '', sub_regions: '', business_head_user_id: null }
+const EMPTY_REGION = { name: '', sub_regions: '' }
 
 function formFrom(wf) {
   const ceilings = {}
@@ -48,16 +48,17 @@ function validate(form) {
 }
 
 /** Admin → Approval Workflow: ceilings, approval matrix, SLA & escalation, regional Business Heads. */
-export function ApprovalWorkflowTab({ meta }) {
+export function ApprovalWorkflowTab({ meta, onRolesChanged }) {
   const [wf, setWf] = useState(null)
   const [form, setForm] = useState(null)
-  const [users, setUsers] = useState([])
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState({ kind: 'success', text: '' })
   const [regionDrafts, setRegionDrafts] = useState({})
   const [newRegion, setNewRegion] = useState(EMPTY_REGION)
   const [regionMessage, setRegionMessage] = useState({ kind: 'success', text: '' })
   const newRegionName = useRef(null)
+  const [newRole, setNewRole] = useState({ name: '', description: '' })
+  const [roleMessage, setRoleMessage] = useState({ kind: 'success', text: '' })
 
   /** Refresh the regions only: unsaved ceilings, SLA, approver roles and other region edits stay. */
   async function reloadRegions(savedId) {
@@ -76,14 +77,12 @@ export function ApprovalWorkflowTab({ meta }) {
         setForm(formFrom(w))
       })
       .catch((e) => alive && setMessage({ kind: 'error', text: adminErrorMessage(e, 'Could not load the approval workflow.') }))
-    adminApi.listUsers().then((u) => alive && setUsers(u)).catch(() => alive && setUsers([]))
     return () => {
       alive = false
     }
   }, [])
 
   const dirty = useMemo(() => wf && form && JSON.stringify(formFrom(wf)) !== JSON.stringify(form), [wf, form])
-  const businessHeads = users.filter((u) => u.is_active && u.roles.includes('business_head'))
   const roleLabel = Object.fromEntries(meta.roles.map((r) => [r.code, r.label]))
 
   async function saveWorkflow() {
@@ -175,6 +174,45 @@ export function ApprovalWorkflowTab({ meta }) {
     }
   }
 
+  async function deleteRole(role) {
+    if (saving || !window.confirm(`Delete the ${role.label} role? Its permissions are removed and email rules stop sending to it. This cannot be undone.`)) return
+    setSaving(true)
+    try {
+      await adminApi.deleteRole(role.code)
+      await onRolesChanged?.()
+      setRoleMessage({ kind: 'success', text: `Role ${role.label} deleted.` })
+    } catch (err) {
+      setRoleMessage({ kind: 'error', text: adminErrorMessage(err, 'Could not delete the role.') })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function addRole(e) {
+    e.preventDefault()
+    if (saving) return
+    const name = newRole.name.trim()
+    if (!name) {
+      setRoleMessage({ kind: 'error', text: 'Enter a role name.' })
+      return
+    }
+    setSaving(true)
+    try {
+      const role = await adminApi.createRole({ name, description: newRole.description.trim() || null })
+      // Reload the shared role list so Users, the approval matrix and email recipients see it at once.
+      await onRolesChanged?.()
+      setNewRole({ name: '', description: '' })
+      setRoleMessage({
+        kind: 'success',
+        text: `Role ${role.label} added with no permissions. Grant them on Roles & Permissions, then assign it on Users.`,
+      })
+    } catch (err) {
+      setRoleMessage({ kind: 'error', text: adminErrorMessage(err, 'Could not add the role.') })
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function deleteRegion(region) {
     if (saving || !window.confirm(`Delete region ${region.name}?`)) return
     setSaving(true)
@@ -194,7 +232,6 @@ export function ApprovalWorkflowTab({ meta }) {
       name: r.name,
       sub_regions: r.sub_regions || '',
       status: r.status,
-      business_head_user_id: r.business_head_user_id,
     }
   }
 
@@ -229,9 +266,11 @@ export function ApprovalWorkflowTab({ meta }) {
         {dirty && <Notice kind="info">You have unsaved changes.</Notice>}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-5">
-        <div className="space-y-5">
-          <div className={cardCls}>
+      <div className="space-y-8">
+      <section className="space-y-3" aria-label="Discount policy">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Discount policy</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+          <div className={`${cardCls} h-full flex flex-col`}>
             <h2 className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">% Discount ceilings</h2>
             <div className="p-5 space-y-4">
               {CEILINGS.map((c) => {
@@ -279,8 +318,7 @@ export function ApprovalWorkflowTab({ meta }) {
               </div>
             </div>
           </div>
-
-          <div className={cardCls}>
+          <div className={`${cardCls} h-full flex flex-col`}>
             <h2 className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">⏱ SLA & escalation</h2>
             <div className="p-5 space-y-4">
               {[
@@ -315,7 +353,9 @@ export function ApprovalWorkflowTab({ meta }) {
             </div>
           </div>
         </div>
-
+      </section>
+      <section className="space-y-3" aria-label="Approval route">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Approval route</h2>
         <div className="space-y-5">
           <div className={cardCls}>
             <h2 className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">Approval matrix</h2>
@@ -372,7 +412,6 @@ export function ApprovalWorkflowTab({ meta }) {
               Any rejection returns the proposal to Sales with a comment. Resubmission restarts the route; commercial items are re-evaluated against current discounts. Proposals already submitted keep their existing approvals.
             </p>
           </div>
-
           <div className={cardCls}>
             <h2 className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">
               Route preview <span className="font-normal text-[13px] text-slate-500">proposal with line + proposal breaches</span>
@@ -405,82 +444,123 @@ export function ApprovalWorkflowTab({ meta }) {
             </ol>
           </div>
         </div>
-      </div>
-
-      <div className={`${cardCls} mt-5`}>
-        <h2 className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">Regional Business Heads</h2>
-        <form onSubmit={addRegion} className="flex flex-wrap items-end gap-3 px-5 py-4 border-b border-slate-100 bg-slate-50" aria-label="Add region">
-          <label className="text-[12px] font-medium text-slate-600">Region name
-            <input ref={newRegionName} className={`${inputCls} w-48`} maxLength={100} value={newRegion.name} onChange={(e) => setNewRegion({ ...newRegion, name: e.target.value })} />
-          </label>
-          <label className="text-[12px] font-medium text-slate-600">Sub-regions (optional)
-            <input className={`${inputCls} w-56`} value={newRegion.sub_regions} onChange={(e) => setNewRegion({ ...newRegion, sub_regions: e.target.value })} />
-          </label>
-          <label className="text-[12px] font-medium text-slate-600">Business Head
-            <select className={`${inputCls} w-48`} value={newRegion.business_head_user_id ?? ''}
-              onChange={(e) => setNewRegion({ ...newRegion, business_head_user_id: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">Not assigned</option>
-              {businessHeads.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-            </select>
-          </label>
-          <button type="submit" className={primaryBtn} disabled={saving}>
-            <Plus className="w-4 h-4" aria-hidden="true" /> Add region
-          </button>
-        </form>
-        {regionMessage.text && <div className="px-5 pt-3"><Notice kind={regionMessage.kind}>{regionMessage.text}</Notice></div>}
-        <div className="overflow-x-auto">
-          <table className="w-full text-[14px]" aria-label="Regional Business Heads">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="text-left px-4 py-2 font-semibold">Region (ADR)</th>
-                <th className="text-left px-4 py-2 font-semibold">Sub-regions</th>
-                <th className="text-left px-4 py-2 font-semibold">Business Head</th>
-                <th className="text-left px-4 py-2 font-semibold">Status</th>
-                <th className="px-4 py-2"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {wf.regions.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-5 text-center text-slate-500">No regions yet. Add the first region above.</td></tr>
-              )}
-              {wf.regions.map((r) => {
-                const d = { ...regionFields(r), ...(regionDrafts[r.id] || {}) }
-                const changed = Boolean(regionDrafts[r.id])
-                return (
-                  <tr key={r.id}>
-                    <td className="px-4 py-2"><input aria-label={`Region name ${r.name}`} className={inputCls} value={d.name} onChange={(e) => draftRegion(r.id, { name: e.target.value })} /></td>
-                    <td className="px-4 py-2"><input aria-label={`Sub-regions of ${r.name}`} className={inputCls} value={d.sub_regions} onChange={(e) => draftRegion(r.id, { sub_regions: e.target.value })} /></td>
-                    <td className="px-4 py-2">
-                      <select aria-label={`Business Head for ${r.name}`} className={`${inputCls} ${d.business_head_user_id ? '' : 'border-rose-200 bg-rose-50 text-rose-800'}`} value={d.business_head_user_id ?? ''}
-                        onChange={(e) => draftRegion(r.id, { business_head_user_id: e.target.value ? Number(e.target.value) : null })}>
-                        <option value="">Not assigned</option>
-                        {businessHeads.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-                        {d.business_head_user_id && !businessHeads.some((u) => u.id === d.business_head_user_id) && (
-                          <option value={d.business_head_user_id}>{r.business_head_name || `User ${d.business_head_user_id}`}</option>
-                        )}
-                      </select>
-                    </td>
-                    <td className="px-4 py-2">
-                      <select aria-label={`Status of ${r.name}`} className={inputCls} value={d.status} onChange={(e) => draftRegion(r.id, { status: e.target.value })}>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                      </select>
-                    </td>
-                    <td className="px-4 py-2 whitespace-nowrap text-right">
-                      <button type="button" className={secondaryBtn} disabled={!changed || saving} onClick={() => saveRegion(r)}>Save</button>
-                      <button type="button" aria-label={`Delete region ${r.name}`} className="ml-2 p-2 rounded-md text-slate-400 hover:text-rose-700 hover:bg-rose-50" disabled={saving} onClick={() => deleteRegion(r)}>
+      </section>
+      <section className="space-y-3" aria-label="Regions and roles">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Regions &amp; roles</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+          <div className={`${cardCls} h-full flex flex-col`}>
+            <h2 className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">Regions (ADR)</h2>
+            <div className="border-b border-slate-100 bg-slate-50">
+              <form onSubmit={addRegion} className="px-5 py-4 space-y-3" aria-label="Add region">
+                            <div className="flex flex-wrap items-end gap-3">
+                  <label className="text-[12px] font-medium text-slate-600 flex-1 min-w-[10rem]">Region name
+                    <input ref={newRegionName} className={inputCls} maxLength={100} value={newRegion.name} onChange={(e) => setNewRegion({ ...newRegion, name: e.target.value })} />
+                  </label>
+                  <label className="text-[12px] font-medium text-slate-600 flex-1 min-w-[10rem]">Sub-regions (optional)
+                    <input className={inputCls} value={newRegion.sub_regions} onChange={(e) => setNewRegion({ ...newRegion, sub_regions: e.target.value })} />
+                  </label>
+                  <button type="submit" className={primaryBtn} disabled={saving}>
+                    <Plus className="w-4 h-4" aria-hidden="true" /> Add region
+                  </button>
+                </div>
+                {regionMessage.text && <Notice kind={regionMessage.kind}>{regionMessage.text}</Notice>}
+              </form>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[14px]" aria-label="Regional Business Heads">
+                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="text-left px-4 py-2 font-semibold">Region (ADR)</th>
+                    <th className="text-left px-4 py-2 font-semibold">Sub-regions</th>
+                    <th className="text-left px-4 py-2 font-semibold">Status</th>
+                    <th className="px-4 py-2"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {wf.regions.length === 0 && (
+                    <tr><td colSpan={4} className="px-4 py-5 text-center text-slate-500">No regions yet. Add the first region above.</td></tr>
+                  )}
+                  {wf.regions.map((r) => {
+                    const d = { ...regionFields(r), ...(regionDrafts[r.id] || {}) }
+                    const changed = Boolean(regionDrafts[r.id])
+                    return (
+                      <tr key={r.id}>
+                        <td className="px-4 py-2"><input aria-label={`Region name ${r.name}`} className={inputCls} value={d.name} onChange={(e) => draftRegion(r.id, { name: e.target.value })} /></td>
+                        <td className="px-4 py-2"><input aria-label={`Sub-regions of ${r.name}`} className={inputCls} value={d.sub_regions} onChange={(e) => draftRegion(r.id, { sub_regions: e.target.value })} /></td>
+                        <td className="px-4 py-2">
+                          <select aria-label={`Status of ${r.name}`} className={inputCls} value={d.status} onChange={(e) => draftRegion(r.id, { status: e.target.value })}>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                          </select>
+                        </td>
+                        <td className="px-4 py-2 whitespace-nowrap text-right">
+                          <button type="button" className={secondaryBtn} disabled={!changed || saving} onClick={() => saveRegion(r)}>Save</button>
+                          <button type="button" aria-label={`Delete region ${r.name}`} className="ml-2 p-2 rounded-md text-slate-400 hover:text-rose-700 hover:bg-rose-50" disabled={saving} onClick={() => deleteRegion(r)}>
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-auto px-5 py-4 border-t border-slate-100 text-[12px] text-slate-500">
+              A proposal goes to the Business Head whose region (set on Admin → Users) is the Region (ADR) chosen on Import from HubSpot, so use the same region names here. An inactive region cannot be given to users.
+            </p>
+          </div>
+          <div className={`${cardCls} h-full flex flex-col`}>
+            <h2 className="px-5 py-4 border-b border-slate-100 font-semibold text-slate-900">Roles</h2>
+            <form onSubmit={addRole} className="px-5 py-4 space-y-3 border-b border-slate-100 bg-slate-50" aria-label="Add role">
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="text-[12px] font-medium text-slate-600 flex-1 min-w-[10rem]">Role name
+                  <input className={inputCls} maxLength={100} value={newRole.name} onChange={(e) => setNewRole({ ...newRole, name: e.target.value })} />
+                </label>
+                <label className="text-[12px] font-medium text-slate-600 flex-[2] min-w-[12rem]">Description (optional)
+                  <input className={inputCls} maxLength={255} value={newRole.description} onChange={(e) => setNewRole({ ...newRole, description: e.target.value })} />
+                </label>
+                <button type="submit" className={primaryBtn} disabled={saving}>
+                  <Plus className="w-4 h-4" aria-hidden="true" /> Add role
+                </button>
+              </div>
+              {roleMessage.text && <Notice kind={roleMessage.kind}>{roleMessage.text}</Notice>}
+            </form>
+            <ul className="flex-1 max-h-[24rem] overflow-y-auto divide-y divide-slate-100" aria-label="Existing roles">
+              {meta.roles.map((r) => (
+                <li key={r.code} className="px-5 py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-medium text-slate-900">{r.label}</div>
+                    {r.description && <div className="text-[12px] text-slate-500 truncate">{r.description}</div>}
+                  </div>
+                  <div className="shrink-0 flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded-full border text-[11px] ${r.is_custom ? 'border-primary-200 bg-primary-50 text-primary-800' : 'border-slate-200 bg-white text-slate-500'}`}>
+                      {r.code === 'admin' ? 'Protected' : r.is_custom ? 'Added by Admin' : 'Built-in'}
+                    </span>
+                    {r.code === 'admin' ? (
+                      <span className="w-8" aria-hidden="true" />
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Delete role ${r.label}`}
+                        title={`Delete ${r.label}`}
+                        disabled={saving}
+                        onClick={() => deleteRole(r)}
+                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-40"
+                      >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-auto px-5 py-3 border-t border-slate-100 text-[12px] text-slate-500">
+              A new role starts with no permissions. Grant them on Roles &amp; Permissions, then assign the role on Users.
+              A role can be deleted once no user, approval stage or escalation uses it. Admin is protected.
+            </p>
+          </div>
         </div>
-        <p className="px-5 py-4 border-t border-slate-100 text-[12px] text-slate-500">
-          A proposal goes to the Business Head of the Region (ADR) chosen on Import from HubSpot, so use the same region names here. Only users with the Business Head role can be selected. An inactive region cannot be given to users.
-        </p>
+      </section>
       </div>
     </section>
   )

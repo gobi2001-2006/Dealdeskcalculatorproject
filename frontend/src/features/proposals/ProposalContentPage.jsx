@@ -1099,7 +1099,7 @@ export function ProposalContentPage() {
           className="flex-1 overflow-y-auto min-h-0 p-4 sm:p-6 lg:p-8"
           aria-label="Active Proposal Section Editor"
         >
-          <div className="max-w-4xl mx-auto space-y-6 pb-20">
+          <div className="w-full space-y-6 pb-20">
             {/* Warning if no proposal */}
             {!proposalId && (
               <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-[13px] text-amber-900 flex items-start gap-3">

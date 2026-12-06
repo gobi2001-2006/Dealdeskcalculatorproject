@@ -54,7 +54,7 @@ class Role(Base):
     __table_args__ = (
         UniqueConstraint("code", name="uq_roles_code"),
         CheckConstraint(
-            "code IN ('admin', 'pricing_desk', 'presales', 'sales_lead', 'business_head', 'cfo', 'legal', 'ccxo')",
+            "code = lower(code) AND length(code) BETWEEN 2 AND 50",
             name="ck_roles_code_allowed",
         ),
     )

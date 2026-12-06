@@ -46,7 +46,7 @@ export function SummaryStrip({
       aria-label="Commercial Master Summary"
       className="bg-white border-b border-slate-200 shrink-0 shadow-2xs"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5">
+      <div className="w-full px-4 sm:px-6 py-2.5">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 lg:gap-0 lg:divide-x lg:divide-slate-200/80">
           {summaryItems.map((item, index) => (
             <div

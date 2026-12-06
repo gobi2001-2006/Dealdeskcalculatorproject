@@ -53,7 +53,6 @@ class PermissionMatrixUpdate(BaseModel):
 class RegionSave(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     sub_regions: Optional[str] = None
-    business_head_user_id: Optional[int] = None
     status: Optional[str] = None
     country_ids: Optional[list[int]] = None
 
@@ -136,3 +135,8 @@ class SenderSettings(BaseModel):
     reply_to: Optional[str] = Field(default=None, max_length=255)
     always_cc: Optional[str] = Field(default=None, max_length=255)
     deal_desk_url: Optional[str] = Field(default=None, max_length=500)
+
+
+class RoleCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: Optional[str] = Field(default=None, max_length=255)

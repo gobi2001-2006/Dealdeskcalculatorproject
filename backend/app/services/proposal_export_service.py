@@ -25,6 +25,7 @@ from __future__ import annotations
 import io
 import os
 from collections import defaultdict
+from copy import deepcopy
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -1014,6 +1015,141 @@ def _replace_placeholder_everywhere(doc: docx.document.Document, old_str: str, n
             _replace_placeholder_in_paragraph_el(p_el, old_str, new_str)
 
 
+def _grow_text_box_to_fit(doc: docx.document.Document, contains_text: str) -> None:
+    """Let the drawing text box holding `contains_text` grow with its text (a long customer name
+    wraps to a second line instead of being cut off). Only that box is changed."""
+    wps_ns = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
+    a_ns = "http://schemas.openxmlformats.org/drawingml/2006/main"
+    for wsp in doc.element.body.iter(f"{{{wps_ns}}}wsp"):
+        text = "".join(t.text or "" for t in wsp.iter(qn("w:t")))
+        if contains_text not in text:
+            continue
+        body_pr = wsp.find(f"{{{wps_ns}}}bodyPr")
+        if body_pr is None:
+            continue
+        for tag in ("noAutofit", "normAutofit", "spAutoFit"):
+            for el in body_pr.findall(f"{{{a_ns}}}{tag}"):
+                body_pr.remove(el)
+        body_pr.append(parse_xml(f'<a:spAutoFit xmlns:a="{a_ns}"/>'))
+    # Older Word versions read the VML copy of the same box.
+    for shape in doc.element.body.iter("{urn:schemas-microsoft-com:vml}shape"):
+        text = "".join(t.text or "" for t in shape.iter(qn("w:t")))
+        style = shape.get("style") or ""
+        if contains_text in text and "mso-fit-shape-to-text" not in style:
+            shape.set("style", style.rstrip(";") + ";mso-fit-shape-to-text:t")
+
+
+def _find_exemplar_paragraph(doc: docx.document.Document, startswith_text: str) -> Optional[Any]:
+    """A paragraph of the template whose formatting new text should copy (None if not present)."""
+    for p in doc.paragraphs:
+        if p.text.strip().startswith(startswith_text):
+            return p
+    return None
+
+
+def _clone_paragraph_after(anchor_el, exemplar, text: str):
+    """Insert a paragraph after `anchor_el` that looks exactly like `exemplar` (same paragraph and run
+    formatting from the template), holding `text`. Returns the new <w:p> element."""
+    new_p = deepcopy(exemplar._p)
+    runs = new_p.findall(qn("w:r"))
+    keep_rpr = None
+    if runs and runs[0].find(qn("w:rPr")) is not None:
+        keep_rpr = deepcopy(runs[0].find(qn("w:rPr")))
+    for child in list(new_p):
+        if child.tag != qn("w:pPr"):
+            new_p.remove(child)
+    r = OxmlElement("w:r")
+    if keep_rpr is not None:
+        r.append(keep_rpr)
+    t = OxmlElement("w:t")
+    t.set(qn("xml:space"), "preserve")
+    t.text = text
+    r.append(t)
+    new_p.append(r)
+    anchor_el.addnext(new_p)
+    return new_p
+
+
+def _set_cell_text_keep_format(tc, text: str) -> None:
+    """Replace a table cell's text while keeping the template's first paragraph and run formatting.
+    Each line becomes its own paragraph."""
+    paragraphs = tc.findall(qn("w:p"))
+    if not paragraphs:
+        p = OxmlElement("w:p")
+        tc.append(p)
+        paragraphs = [p]
+    first = paragraphs[0]
+    for extra in paragraphs[1:]:
+        tc.remove(extra)
+    first_run = first.find(qn("w:r"))
+    rpr = deepcopy(first_run.find(qn("w:rPr"))) if first_run is not None and first_run.find(qn("w:rPr")) is not None else None
+    for child in list(first):
+        if child.tag != qn("w:pPr"):
+            first.remove(child)
+    lines = str(text).split("\n") if text is not None else [""]
+    anchor = first
+    for i, line in enumerate(lines):
+        p = first if i == 0 else deepcopy(first)
+        if i > 0:
+            for child in list(p):
+                if child.tag != qn("w:pPr"):
+                    p.remove(child)
+            anchor.addnext(p)
+        r = OxmlElement("w:r")
+        if rpr is not None:
+            r.append(deepcopy(rpr))
+        t = OxmlElement("w:t")
+        t.set(qn("xml:space"), "preserve")
+        t.text = line
+        r.append(t)
+        p.append(r)
+        anchor = p
+
+
+def _fill_table_from_template_row(table, rows: List[List[str]]) -> None:
+    """Replace a template table's data rows with `rows`, cloning the template's first data row so the
+    real cell layout (merged columns, widths, borders, fonts) is kept. Values fill the row's actual
+    cells left to right; extra values are joined into the last cell."""
+    trs = table._tbl.findall(qn("w:tr"))
+    if len(trs) < 2:
+        for values in rows:
+            r = table.add_row()
+            for i, v in enumerate(values[: len(r.cells)]):
+                r.cells[i].text = str(v)
+        return
+    prototype = deepcopy(trs[1])
+    for tr in trs[1:]:
+        table._tbl.remove(tr)
+    # A cell merged downwards (vMerge) in the template must start fresh in every copied row.
+    for tc_pr in prototype.iter(qn("w:tcPr")):
+        for vm in tc_pr.findall(qn("w:vMerge")):
+            tc_pr.remove(vm)
+    for values in rows:
+        tr = deepcopy(prototype)
+        tcs = tr.findall(qn("w:tc"))
+        vals = [str(v) for v in values]
+        if len(vals) > len(tcs) and tcs:
+            vals = vals[: len(tcs) - 1] + [" ".join(vals[len(tcs) - 1:])]
+        for i, tc in enumerate(tcs):
+            _set_cell_text_keep_format(tc, vals[i] if i < len(vals) else "")
+        table._tbl.append(tr)
+
+
+def _find_template_table(doc: docx.document.Document, header_text: str) -> Optional[Any]:
+    """The template table whose first row contains `header_text` (found by its header, not by its
+    position, because the commercial tables are inserted before some template tables)."""
+    for table in doc.tables:
+        rows = table._tbl.findall(qn("w:tr"))
+        if rows and header_text.lower() in "".join(t.text or "" for t in rows[0].iter(qn("w:t"))).lower():
+            return table
+    return None
+
+
+def _text_lines(text: Any) -> List[str]:
+    """Non-empty lines of user-entered text (each becomes its own paragraph)."""
+    return [line.rstrip() for line in str(text or "").replace("\r\n", "\n").split("\n") if line.strip()]
+
+
 def _populate_proposal_content_sections(
     doc: docx.Document,
     data: Dict[str, Any],
@@ -1035,15 +1171,14 @@ def _populate_proposal_content_sections(
     rep_curr = data.get("reporting_currency") or "INR"
     total_services = float(data.get("total_services") or 0.0)
 
-    def insert_after(
-        target_p: Any,
-        text: str = "",
-        bold: bool = False,
-        space_before: int = 2,
-        space_after: int = 3,
-        font_size: float = 9.5,
-        color_rgb: Optional[RGBColor] = None,
-    ) -> Any:
+    # New text copies the template's own formatting: body text looks like the template's body
+    # paragraphs, sub-headings like the template's purple sub-headings. Each line of user text is its
+    # own paragraph, so justified template text is never stretched across manual line breaks.
+    body_exemplar = _find_exemplar_paragraph(doc, "Adrenalin eSystems (Adrenalin) is a global")
+    heading_exemplar = _find_exemplar_paragraph(doc, "An AI-first HCM platform built for enterprise complexity")
+
+    def _legacy_insert(target_p: Any, text: str, bold: bool, space_before: int, space_after: int,
+                       font_size: float, color_rgb: Optional[RGBColor]) -> Any:
         p = doc.add_paragraph("")
         target_p._element.addnext(p._element)
         p.paragraph_format.space_before = Pt(space_before)
@@ -1056,6 +1191,29 @@ def _populate_proposal_content_sections(
             if color_rgb:
                 r.font.color.rgb = color_rgb
         return p
+
+    def insert_after(
+        target_p: Any,
+        text: str = "",
+        bold: bool = False,
+        space_before: int = 2,
+        space_after: int = 3,
+        font_size: float = 9.5,
+        color_rgb: Optional[RGBColor] = None,
+    ) -> Any:
+        is_heading = bold and font_size >= 10.0
+        exemplar = heading_exemplar if is_heading else body_exemplar
+        if exemplar is None:  # template without the exemplar paragraphs: previous behaviour
+            return _legacy_insert(target_p, text, bold, space_before, space_after, font_size, color_rgb)
+        anchor = target_p._element
+        lines = _text_lines(text) or [""]
+        for line in lines:
+            anchor = _clone_paragraph_after(anchor, exemplar, line)
+            if bold and not is_heading:
+                for rpr in anchor.iter(qn("w:rPr")):
+                    if rpr.find(qn("w:b")) is None:
+                        rpr.append(OxmlElement("w:b"))
+        return docx.text.paragraph.Paragraph(anchor, target_p._parent)
 
     def find_p(startswith_text: str) -> Optional[Any]:
         for p in doc.paragraphs:
@@ -1074,7 +1232,7 @@ def _populate_proposal_content_sections(
                 if intro:
                     curr_p = insert_after(curr_p, intro, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
-                p_obj = find_p(f"{customer_name}’S Objectives:") or find_p("Objectives:") or curr_p
+                p_obj = find_p(f"{customer_name}’s Objectives:") or find_p(f"{customer_name}’S Objectives:") or find_p("Objectives:") or curr_p
                 curr_p = p_obj
                 obj = exec_c.get("customer_objectives")
                 if obj:
@@ -1113,33 +1271,17 @@ def _populate_proposal_content_sections(
                     curr_p = insert_after(curr_p, "Implementation Approach & Governance:", bold=True, font_size=10.0, color_rgb=RGBColor(44, 102, 145))
                     curr_p = insert_after(curr_p, appr, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
-            # In Scope Table (Table 3)
-            in_scope_text = sow_c.get("in_scope")
-            if in_scope_text and len(doc.tables) > 3:
-                t3 = doc.tables[3]
-                lines = [l.strip().lstrip("-*•1234567890. ") for l in in_scope_text.split("\n") if l.strip()]
-                if lines:
-                    while len(t3.rows) > 1:
-                        t3._element.remove(t3.rows[-1]._element)
-                    for idx, line in enumerate(lines, 1):
-                        r = t3.add_row()
-                        if len(r.cells) >= 2:
-                            r.cells[0].text = str(idx)
-                            r.cells[1].text = line
-
-            # Out of Scope Table (Table 4)
-            out_scope_text = sow_c.get("out_of_scope")
-            if out_scope_text and len(doc.tables) > 4:
-                t4 = doc.tables[4]
-                lines = [l.strip().lstrip("-*•1234567890. ") for l in out_scope_text.split("\n") if l.strip()]
-                if lines:
-                    while len(t4.rows) > 1:
-                        t4._element.remove(t4.rows[-1]._element)
-                    for idx, line in enumerate(lines, 1):
-                        r = t4.add_row()
-                        if len(r.cells) >= 2:
-                            r.cells[0].text = str(idx)
-                            r.cells[1].text = line
+            # In Scope Table (Table 3) and Out of Scope Table (Table 4): rows cloned from the template
+            # row so the ID column stays narrow and the text sits in the wide (merged) column.
+            for key, header in (("in_scope", "In-Scope"), ("out_of_scope", "Out-of-Scope")):
+                scope_text = sow_c.get(key)
+                scope_table = _find_template_table(doc, header) if scope_text else None
+                if scope_table is not None:
+                    lines = [l.strip().lstrip("-*•1234567890. ") for l in scope_text.split("\n") if l.strip()]
+                    if lines:
+                        _fill_table_from_template_row(
+                            scope_table, [[str(idx), line] for idx, line in enumerate(lines, 1)]
+                        )
         elif isinstance(sow_c, str) and sow_c.strip():
             p_lic = find_p("License Scope considered in this proposal:")
             if p_lic:
@@ -1151,59 +1293,28 @@ def _populate_proposal_content_sections(
         none_req = bool(ci_c.get("none_required"))
         items = ci_c.get("items") or []
 
-        # Table 5: Customizations
-        if len(doc.tables) > 5:
-            t5 = doc.tables[5]
-            cust_items = [i for i in items if i.get("type") == "Customization"]
-            while len(t5.rows) > 1:
-                t5._element.remove(t5.rows[-1]._element)
-            if none_req or not cust_items:
-                r = t5.add_row()
-                if len(r.cells) >= 5:
-                    r.cells[0].text = "—"
-                    r.cells[1].text = "All Modules"
-                    r.cells[2].text = "Standard"
-                    r.cells[3].text = "No customizations required"
-                    r.cells[4].text = "Standard product features address all defined requirements."
-            else:
-                for idx, item in enumerate(cust_items, 1):
-                    r = t5.add_row()
-                    if len(r.cells) >= 5:
-                        r.cells[0].text = str(idx)
-                        r.cells[1].text = item.get("system") or "—"
-                        r.cells[2].text = item.get("module") or "—"
-                        r.cells[3].text = item.get("title") or "—"
-                        charge_str = "Chargeable" if item.get("chargeable") else "Non-Chargeable"
-                        effort = item.get("effort_days") or 0
-                        desc = item.get("description") or ""
-                        r.cells[4].text = f"{desc} ({effort} days, {charge_str})".strip()
+        # Tables 5 (Customizations) and 6 (Integrations): rows cloned from the template row.
+        def _ci_rows(kind: str, none_title: str, none_detail: str) -> List[List[str]]:
+            chosen = [i for i in items if i.get("type") == kind]
+            if none_req or not chosen:
+                return [["—", "All Modules", "Standard", none_title, none_detail]]
+            rows = []
+            for idx, item in enumerate(chosen, 1):
+                charge_str = "Chargeable" if item.get("chargeable") else "Non-Chargeable"
+                effort = item.get("effort_days") or 0
+                desc = item.get("description") or ""
+                rows.append([str(idx), item.get("system") or "—", item.get("module") or "—", item.get("title") or "—",
+                             f"{desc} ({effort} days, {charge_str})".strip()])
+            return rows
 
-        # Table 6: Integrations
-        if len(doc.tables) > 6:
-            t6 = doc.tables[6]
-            integ_items = [i for i in items if i.get("type") == "Integration"]
-            while len(t6.rows) > 1:
-                t6._element.remove(t6.rows[-1]._element)
-            if none_req or not integ_items:
-                r = t6.add_row()
-                if len(r.cells) >= 5:
-                    r.cells[0].text = "—"
-                    r.cells[1].text = "All Modules"
-                    r.cells[2].text = "Standard"
-                    r.cells[3].text = "No system integrations required"
-                    r.cells[4].text = "Standard platform connectors and APIs available."
-            else:
-                for idx, item in enumerate(integ_items, 1):
-                    r = t6.add_row()
-                    if len(r.cells) >= 5:
-                        r.cells[0].text = str(idx)
-                        r.cells[1].text = item.get("system") or "—"
-                        r.cells[2].text = item.get("module") or "—"
-                        r.cells[3].text = item.get("title") or "—"
-                        charge_str = "Chargeable" if item.get("chargeable") else "Non-Chargeable"
-                        effort = item.get("effort_days") or 0
-                        desc = item.get("description") or ""
-                        r.cells[4].text = f"{desc} ({effort} days, {charge_str})".strip()
+        cust_table = _find_template_table(doc, "Customization Items")
+        if cust_table is not None:
+            _fill_table_from_template_row(cust_table, _ci_rows(
+                "Customization", "No customizations required", "Standard product features address all defined requirements."))
+        integ_table = _find_template_table(doc, "Integration Items")
+        if integ_table is not None:
+            _fill_table_from_template_row(integ_table, _ci_rows(
+                "Integration", "No system integrations required", "Standard platform connectors and APIs available."))
 
     # 4. Terms & Conditions
     tc_c = sections.get("terms_conditions")
@@ -1214,21 +1325,23 @@ def _populate_proposal_content_sections(
             if p_comm_tc:
                 insert_after(p_comm_tc, comm_tc, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
 
-        # Change Request Rates (Table 7)
+        # Change Request Rates (Table 7): one entered rate per role, shown in the Onsite column. The
+        # template's Offsite column has no entered value, so it shows "—" (no rate is derived).
         cr_rates = tc_c.get("change_request_rates") or []
-        if cr_rates and len(doc.tables) > 7:
-            t7 = doc.tables[7]
-            while len(t7.rows) > 1:
-                t7._element.remove(t7.rows[-1]._element)
-            for cr in cr_rates:
-                r = t7.add_row()
-                if len(r.cells) >= 3:
-                    role = cr.get("role") or "Consultant"
-                    rate = float(cr.get("rate_per_day") or 0.0)
-                    curr = cr.get("currency") or rep_curr
-                    r.cells[0].text = role
-                    r.cells[1].text = f"{format_money(rate, curr)} / Day"
-                    r.cells[2].text = f"{format_money(rate * 0.85, curr)} / Day"
+        t7 = _find_template_table(doc, "Onsite Per man day") if cr_rates else None
+        if t7 is not None:
+            cr_curr = next((cr.get("currency") for cr in cr_rates if cr.get("currency")), None) or rep_curr
+            header_tr = t7._tbl.find(qn("w:tr"))
+            if header_tr is not None:
+                for t_el in header_tr.iter(qn("w:t")):
+                    if t_el.text and "(MYR)" in t_el.text:
+                        t_el.text = t_el.text.replace("(MYR)", f"({cr_curr})")
+            _fill_table_from_template_row(t7, [
+                [cr.get("role") or "Consultant",
+                 f"{format_money(float(cr.get('rate_per_day') or 0.0), cr.get('currency') or rep_curr)} / Day",
+                 "—"]
+                for cr in cr_rates
+            ])
 
         # Payment Milestones Table under 'Payment Terms'
         milestones = tc_c.get("payment_milestones") or []
@@ -1266,14 +1379,18 @@ def _populate_proposal_content_sections(
         p_prop = find_p("Terms of Proposal")
         if p_prop:
             curr_p = p_prop
-            val_days = tc_c.get("proposal_validity_days") if tc_c.get("proposal_validity_days") is not None else 0
-            curr_p = insert_after(
-                curr_p,
-                f"Proposal Validity: This commercial proposal and associated software licensing terms are valid for {val_days} calendar days from the date of issuance.",
-                bold=True,
-                font_size=9.5,
-                color_rgb=RGBColor(143, 58, 18),
-            )
+            try:
+                val_days = int(tc_c.get("proposal_validity_days") or 0)
+            except (TypeError, ValueError):
+                val_days = 0
+            if val_days > 0:  # a validity that was never entered is left out rather than printed as 0 days
+                curr_p = insert_after(
+                    curr_p,
+                    f"Proposal Validity: This commercial proposal and associated software licensing terms are valid for {val_days} calendar days from the date of issuance.",
+                    bold=True,
+                    font_size=9.5,
+                    color_rgb=RGBColor(143, 58, 18),
+                )
             terms_txt = tc_c.get("terms_of_proposal")
             if terms_txt:
                 insert_after(curr_p, terms_txt, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
@@ -1341,7 +1458,18 @@ def generate_proposal_docx(
 
     # 1. Personalize customer placeholder throughout paragraphs, tables, nested tables, and headers/footers
     if customer_name and customer_name.strip():
+        # "XXX’S Objectives" in the template is a possessive: "<Customer>’s", not "<Customer>’S".
+        _replace_placeholder_everywhere(doc, "XXX’S", f"{customer_name.strip()}’s")
         _replace_placeholder_everywhere(doc, "XXX", customer_name.strip())
+        # Cover page: "Submitted to <Company_Name>" (in a text box; the placeholder is split over runs).
+        _replace_placeholder_everywhere(doc, "<Company_Name>", customer_name.strip())
+        _grow_text_box_to_fit(doc, "Submitted to ")
+
+    # Footer of every page shows "Document Title": use the proposal reference (the footer box is
+    # narrow) and keep the document's Title property in step with it.
+    doc_title = f"Proposal {data['proposal_code']}"
+    _replace_placeholder_everywhere(doc, "Document Title", doc_title)
+    doc.core_properties.title = f"{doc_title} – {customer_name}" if customer_name else doc_title
 
     # 2. Populate Proposal Summary Table (Table 1) if present
     if len(doc.tables) > 1:

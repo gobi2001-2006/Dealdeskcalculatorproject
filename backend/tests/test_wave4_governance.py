@@ -146,10 +146,10 @@ def test_audit_logs_foreign_keys():
 # 4. Check Constraints & Rules
 # ===========================================================================
 def test_roles_constraints():
-    """roles must constrain code to the six canonical roles."""
+    """roles.code must be a lower-case code of 2-50 characters (Admin can add roles, migration a0b1c2d3e4f5)."""
     table = Base.metadata.tables["roles"]
     ck_sqls = [str(c.sqltext) for c in table.constraints if isinstance(c, CheckConstraint)]
-    assert any("admin" in s and "cfo" in s for s in ck_sqls)
+    assert any("lower(code)" in s and "length(code)" in s for s in ck_sqls)
 
 
 def test_approval_thresholds_constraints():

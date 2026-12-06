@@ -304,7 +304,7 @@ export function ProposalReviewSubmitPage() {
       <CatalogueTopNav activeSection="review" />
 
       <div className="flex-1 overflow-y-auto min-h-0 bg-white">
-        <main className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-24">
+        <main className="w-full p-4 sm:p-6 lg:p-8 space-y-6 pb-24">
           {/* Top Header Card */}
           <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

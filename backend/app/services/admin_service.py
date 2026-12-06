@@ -6,6 +6,7 @@ Reuses the existing tables wherever they exist:
   audit_logs                  -> every admin change is recorded
 """
 
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Any, Optional
@@ -14,7 +15,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.admin import AdminSetting, ApprovalWorkflowStage, Region
+from app.models.admin import AdminSetting, ApprovalWorkflowStage, NotificationRule, Region
 from app.models.governance import ApprovalThreshold, AuditLog, Role, User, UserRole
 from app.models.invitation import UserInvitation
 from app.models.master_data import Country
@@ -26,7 +27,7 @@ from app.services.invitation_service import (
     revoke_open_invitations,
 )
 from app.services.notification_service import SENDER_FIELDS, SENDER_KEY
-from app.services.permission_service import ADMIN_ROLE_CODES
+from app.services.permission_service import ADMIN_ROLE_CODES, LEGACY_ROLE_CODES, role_codes
 
 GLOBAL_REGION = "Global"
 NO_LOGIN_PASSWORD = "!ADMIN-CREATED-NO-LOGIN"  # not a bcrypt hash: can never be used to sign in
@@ -67,23 +68,10 @@ def list_regions(db: Session) -> list[dict]:
     return [
         {
             "id": r.id, "name": r.name, "sub_regions": r.sub_regions, "status": r.status,
-            "business_head_user_id": r.business_head_user_id,
-            "business_head_name": r.business_head.full_name if r.business_head else None,
             "countries": sorted(by_region.get(r.id, []), key=lambda x: x["name"]),
         }
         for r in regions
     ]
-
-
-def _validate_business_head(db: Session, user_id: Optional[int]) -> None:
-    if user_id is None:
-        return
-    user = db.get(User, user_id)
-    if user is None or not user.is_active:
-        raise AdminError("The selected Business Head is not an active user.")
-    codes = {ur.role.code for ur in user.role_assignments}
-    if "business_head" not in codes:
-        raise AdminError(f"{user.full_name} does not have the Business Head role.")
 
 
 def _set_region_countries(db: Session, region: Region, country_ids: Optional[list[int]]) -> None:
@@ -97,6 +85,76 @@ def _set_region_countries(db: Session, region: Region, country_ids: Optional[lis
         raise AdminError(f"Unknown country id(s): {sorted(missing)}.")
 
 
+# --------------------------------------------------------------------------------------------
+# Roles (Admin-created, alongside the built-in roles)
+# --------------------------------------------------------------------------------------------
+def create_role(db: Session, data: dict, actor: Optional[int]) -> Role:
+    """Add a business role. It starts with no permissions; grant them on Roles & Permissions."""
+    name = (data.get("name") or "").strip()
+    if not name:
+        raise AdminError("Role name is required.")
+    if len(name) > 100:
+        raise AdminError("Role name must be at most 100 characters.")
+    code = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:50]
+    if len(code) < 2 or not code[0].isalpha():
+        raise AdminError("Role name must start with a letter and contain at least two letters or digits.")
+    clash = db.execute(
+        select(Role).where(or_(func.lower(Role.name) == name.lower(), Role.code == code))
+    ).scalars().first()
+    if clash is not None:
+        raise AdminConflict(f"A role named '{clash.name}' already exists.")
+    description = (data.get("description") or "").strip() or None
+    role = Role(code=code, name=name, description=description)
+    db.add(role)
+    db.flush()
+    _audit(db, actor, "ADMIN_ROLE_CREATED", "roles", role.id, None,
+           {"code": code, "name": name, "description": description})
+    db.flush()
+    return role
+
+
+def delete_role(db: Session, code: str, actor: Optional[int]) -> None:
+    """Delete a role that nothing depends on. The Admin role can never be deleted."""
+    from app.models.proposals import Approval
+
+    if code == "admin":
+        raise AdminConflict("The Admin role cannot be deleted.")
+    role = db.execute(select(Role).where(Role.code == code)).scalars().first()
+    if role is None:
+        raise AdminNotFound("Role not found.")
+
+    users = db.execute(select(func.count()).select_from(UserRole).where(UserRole.role_id == role.id)).scalar()
+    if users:
+        raise AdminConflict(f"{users} user(s) have the {role.name} role. Give them another role on Users first.")
+    stage = db.execute(
+        select(ApprovalWorkflowStage).where(ApprovalWorkflowStage.approver_role_id == role.id)
+    ).scalars().first()
+    if stage is not None:
+        raise AdminConflict(
+            f"{role.name} approves the '{stage.label}{' · ' + stage.sub_label if stage.sub_label else ''}' stage. "
+            "Choose another approver in the approval matrix first."
+        )
+    if _setting(db, SLA_KEY).get("escalation_role") == code:
+        raise AdminConflict(f"Approvals escalate to {role.name}. Choose another escalation role first.")
+    in_history = db.execute(select(Approval.id).where(Approval.assigned_role_id == role.id).limit(1)).first()
+    in_thresholds = db.execute(
+        select(ApprovalThreshold.id).where(
+            or_(ApprovalThreshold.approver_role_id == role.id, ApprovalThreshold.escalation_role_id == role.id)
+        ).limit(1)
+    ).first()
+    if in_history or in_thresholds:
+        raise AdminConflict(f"{role.name} appears in approval history or discount ceilings, so it is kept for the record.")
+
+    # Email rules that listed this role simply stop sending to it.
+    for rule in db.execute(select(NotificationRule)).scalars():
+        if code in (rule.recipient_roles or []):
+            rule.recipient_roles = [r for r in rule.recipient_roles if r != code]
+    _audit(db, actor, "ADMIN_ROLE_DELETED", "roles", role.id,
+           {"code": role.code, "name": role.name, "description": role.description}, None)
+    db.delete(role)  # its permission rows go with it (ON DELETE CASCADE)
+    db.flush()
+
+
 def save_region(db: Session, data: dict, actor: Optional[int], region_id: Optional[int] = None) -> Region:
     name = (data.get("name") or "").strip()
     if not name:
@@ -106,7 +164,6 @@ def save_region(db: Session, data: dict, actor: Optional[int], region_id: Option
     clash = db.execute(select(Region).where(func.lower(Region.name) == name.lower())).scalars().first()
     if clash is not None and clash.id != region_id:
         raise AdminConflict(f"Region '{name}' already exists.")
-    _validate_business_head(db, data.get("business_head_user_id"))
     if region_id is None:
         region = Region(name=name)
         db.add(region)
@@ -115,20 +172,20 @@ def save_region(db: Session, data: dict, actor: Optional[int], region_id: Option
         region = db.get(Region, region_id)
         if region is None:
             raise AdminNotFound("Region not found.")
-        before = {"name": region.name, "business_head_user_id": region.business_head_user_id}
+        before = {"name": region.name}
         if region.name != name:
             # Keep users that pointed at the old name.
             for u in db.execute(select(User).where(func.lower(User.region) == region.name.lower())).scalars():
                 u.region = name
     region.name = name
     region.sub_regions = (data.get("sub_regions") or None)
-    region.business_head_user_id = data.get("business_head_user_id")
+    region.business_head_user_id = None  # Business Heads are matched by their region on Admin -> Users
     if data.get("status") in ("active", "inactive"):
         region.status = data["status"]
     db.flush()
     _set_region_countries(db, region, data.get("country_ids"))
     _audit(db, actor, "ADMIN_REGION_SAVED", "regions", region.id, before,
-           {"name": region.name, "business_head_user_id": region.business_head_user_id})
+           {"name": region.name})
     db.flush()
     return region
 
@@ -159,7 +216,8 @@ def valid_region_names(db: Session) -> set[str]:
 def _user_dict(user: User, *, password_set: Optional[bool] = None, invitation_status: Optional[str] = None) -> dict:
     names = {ur.role.code: ur.role.name for ur in user.role_assignments}
     codes = list(names)
-    primary = next((c for c in ADMIN_ROLE_CODES if c in names), codes[0] if codes else None)
+    primary = next((c for c in ADMIN_ROLE_CODES if c in names),
+                   next((c for c in codes if c not in LEGACY_ROLE_CODES), codes[0] if codes else None))
     pw_set = is_password_set(user) if password_set is None else password_set
     inv_status = invitation_status if invitation_status is not None else ("Active" if pw_set else "Not Invited")
     return {
@@ -206,7 +264,7 @@ def _active_admin_ids(db: Session) -> set[int]:
 
 
 def _role_by_code(db: Session, code: str) -> Role:
-    if code not in ADMIN_ROLE_CODES:
+    if code not in role_codes(db):
         raise AdminError(f"Unknown role '{code}'.")
     role = db.execute(select(Role).where(Role.code == code)).scalars().first()
     if role is None:
@@ -286,7 +344,7 @@ def update_user(db: Session, user_id: int, data: dict, actor: Optional[int]) -> 
             raise AdminConflict("This is the only active Admin. Assign another Admin before changing this role.")
         # One business role per user on this screen: replace the Admin-module roles, keep legacy ones.
         for code, ur in current.items():
-            if code in ADMIN_ROLE_CODES and code != role.code:
+            if code not in LEGACY_ROLE_CODES and code != role.code:
                 db.delete(ur)
         if role.code not in current:
             db.add(UserRole(user_id=user.id, role_id=role.id, granted_by=actor))

@@ -24,6 +24,7 @@ from app.schemas.admin import (
     NotificationRuleUpdate,
     PermissionMatrixUpdate,
     RegionSave,
+    RoleCreate,
     ResendInvitationResponse,
     SenderSettings,
     TemplatePreviewRequest,
@@ -83,7 +84,7 @@ def admin_meta(db: Session = Depends(get_db)):
     countries = db.execute(select(Country).order_by(Country.name)).scalars().all()
     return {
         "roles": permission_service.admin_roles(db),
-        "recipient_roles": notification_service.RECIPIENT_ROLES,
+        "recipient_roles": notification_service.recipient_role_codes(db),
         "recipient_labels": notification_service.recipient_labels(db),
         "merge_fields": notification_service.MERGE_FIELDS,
         "delivery_mode": notification_service.DELIVERY_MODE,
@@ -184,6 +185,21 @@ def delete_region(region_id: int, actor: Optional[int] = Depends(workflow_perm),
 
 
 # ------------------------------------------------------------------------------ roles & permissions
+@router.post("/roles", status_code=status.HTTP_201_CREATED, summary="Add a role (starts with no permissions)")
+def create_role(payload: RoleCreate, actor: Optional[int] = Depends(roles_perm), db: Session = Depends(get_db)):
+    def apply():
+        role = admin_service.create_role(db, payload.model_dump(), actor)
+        return next(r for r in permission_service.admin_roles(db) if r["code"] == role.code)
+    return _run(db, apply)
+
+
+@router.delete("/roles/{code}", status_code=status.HTTP_204_NO_CONTENT,
+               summary="Delete a role nothing depends on (never Admin)")
+def delete_role(code: str, actor: Optional[int] = Depends(roles_perm), db: Session = Depends(get_db)):
+    _run(db, admin_service.delete_role, db, code, actor)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/roles-permissions", summary="Role x permission matrix")
 def get_matrix(_: Optional[int] = Depends(roles_perm), db: Session = Depends(get_db)):
     return permission_service.get_matrix(db)
@@ -250,7 +266,7 @@ def update_rule(event_code: str, payload: NotificationRuleUpdate, actor: Optiona
         data = payload.model_dump(exclude_unset=True)
         if "recipient_roles" in data:
             roles = data["recipient_roles"] or []
-            bad = set(roles) - set(notification_service.RECIPIENT_ROLES)
+            bad = set(roles) - set(notification_service.recipient_role_codes(db))
             if bad:
                 raise AdminError(f"Unknown recipient role(s): {', '.join(sorted(bad))}.")
             rule.recipient_roles = list(dict.fromkeys(roles))

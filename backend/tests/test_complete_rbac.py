@@ -379,12 +379,13 @@ def test_5_business_head_regional_restriction_forbidden_403(rbac_env):
     assert res.status_code == 403
     assert "belongs to region India" in res.json()["detail"] or "your region is APAC" in res.json()["detail"]
 
-    # Named as India's Business Head on Admin -> Approval Workflow: may decide, whatever their own region is.
+    # A Business Head's region is set only on Admin -> Users. Naming them on the region gives no authority
+    # (the field is ignored); moving the user to India on Admin -> Users does.
     admin = auth_header(rbac_env.tokens["admin"])
     regions = rbac_env.client.get("/api/admin/regions", headers=admin).json()
     apac_id = rbac_env.client.get("/api/auth/me", headers=headers).json()["id"]
     india = next((r for r in regions if r["name"] == "India"), None)
-    body = {"name": "India", "business_head_user_id": apac_id, "status": "inactive"}
+    body = {"name": "India", "business_head_user_id": apac_id, "status": "active"}
     if india is None:
         saved = rbac_env.client.post("/api/admin/regions", json=body, headers=admin)
     else:
@@ -392,8 +393,9 @@ def test_5_business_head_regional_restriction_forbidden_403(rbac_env):
     assert saved.status_code in (200, 201), saved.text
     decide = lambda: rbac_env.client.post(  # noqa: E731
         "/api/proposals/1/approvals/1/decision", json={"decision": "approved", "decision_notes": "ok"}, headers=headers)
-    assert decide().status_code == 403  # an inactive region gives no authority
-    rbac_env.client.patch(f"/api/admin/regions/{saved.json()['id']}", json={**body, "status": "active"}, headers=admin)
+    assert decide().status_code == 403
+    moved = rbac_env.client.patch(f"/api/admin/users/{apac_id}", json={"region": "India"}, headers=admin)
+    assert moved.status_code == 200, moved.text
     assert decide().status_code == 200
 
 

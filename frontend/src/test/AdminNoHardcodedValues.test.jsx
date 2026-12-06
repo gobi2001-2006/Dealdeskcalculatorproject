@@ -125,7 +125,7 @@ describe('Admin module shows backend data only', () => {
     fireEvent.click(add)
     expect(await screen.findByRole('combobox', { name: 'Status of Gulf' })).toHaveValue('active')
     expect(api.calls.find((c) => c.method === 'POST').body)
-      .toEqual({ name: 'Gulf', sub_regions: null, business_head_user_id: null, status: 'active' })
+      .toEqual({ name: 'Gulf', sub_regions: null, status: 'active' })
     expect(screen.getByLabelText(/Line-level discount ceiling/)).toHaveValue(12)
   })
 

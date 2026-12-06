@@ -54,13 +54,24 @@ PERMISSION_CODES = {p[0] for p in PERMISSIONS}
 ADMIN_ROLE_CODES: tuple[str, ...] = ("sales_lead", "presales", "business_head", "legal", "cfo", "ccxo", "admin")
 
 
+# Roles kept only for existing data; never offered on the Admin screens.
+LEGACY_ROLE_CODES: tuple[str, ...] = ("pricing_desk",)
+
+
+def role_codes(db: Session) -> list[str]:
+    """Assignable role codes: the built-in roles in display order, then roles an Admin added (oldest first)."""
+    rows = db.execute(select(Role.code).order_by(Role.id)).scalars().all()
+    custom = [c for c in rows if c not in ADMIN_ROLE_CODES and c not in LEGACY_ROLE_CODES]
+    return [c for c in ADMIN_ROLE_CODES if c in rows] + custom
+
+
 def admin_roles(db: Session) -> list[dict]:
     """The Admin-module roles that exist in the database: code, name (label) and description."""
-    rows = {r.code: r for r in db.execute(select(Role).where(Role.code.in_(ADMIN_ROLE_CODES))).scalars().all()}
+    rows = {r.code: r for r in db.execute(select(Role)).scalars().all()}
     return [
-        {"code": code, "label": rows[code].name, "description": rows[code].description, "role_id": rows[code].id}
-        for code in ADMIN_ROLE_CODES
-        if code in rows
+        {"code": code, "label": rows[code].name, "description": rows[code].description, "role_id": rows[code].id,
+         "is_custom": code not in ADMIN_ROLE_CODES}
+        for code in role_codes(db)
     ]
 
 
@@ -245,7 +256,7 @@ def get_matrix(db: Session) -> dict:
         ],
         "grants": {
             code: sorted(by_role.get(roles[code].id, set()) | (ADMIN_LOCKED if code == "admin" else set()))
-            for code in ADMIN_ROLE_CODES
+            for code in role_codes(db)
             if code in roles
         },
         "locked": {"admin": sorted(ADMIN_LOCKED)},
@@ -256,7 +267,7 @@ def set_matrix(db: Session, grants: dict[str, list[str]], acting_user_id: Option
     """Replace the grants of the roles present in `grants`. Unknown roles/permissions are rejected."""
     roles = {r.code: r for r in db.execute(select(Role)).scalars().all()}
     for role_code, perms in grants.items():
-        if role_code not in ADMIN_ROLE_CODES or role_code not in roles:
+        if role_code not in role_codes(db) or role_code not in roles:
             raise ValueError(f"Unknown role '{role_code}'.")
         unknown = set(perms) - PERMISSION_CODES
         if unknown:

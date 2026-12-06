@@ -471,7 +471,7 @@ export function CalculatorPage() {
               : 'bg-rose-50 text-rose-900 border-rose-200'
           }`}
         >
-          <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+          <div className="flex items-center gap-2 w-full">
             {toastType === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
             ) : toastType === 'warning' ? (
@@ -487,7 +487,7 @@ export function CalculatorPage() {
       {/* 3. Main Workspace */}
       <div className="flex-1 min-h-0 overflow-y-auto bg-white">
         <main
-          className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-8"
+          className="w-full p-4 sm:p-6 lg:p-8 space-y-6 pb-8"
           aria-label="Proposal Configurator Workspace"
         >
           {/* Workspace Title & Actions Header */}

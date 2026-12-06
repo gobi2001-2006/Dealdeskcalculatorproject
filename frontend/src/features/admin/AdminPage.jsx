@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Users, KeyRound, GitBranch, Mail } from 'lucide-react'
 import { CatalogueTopNav } from '../catalogue/CatalogueTopNav'
@@ -38,6 +38,15 @@ export function AdminPage() {
       .catch((e) => alive && setError(adminErrorMessage(e, 'Could not load the Admin module.')))
     return () => {
       alive = false
+    }
+  }, [])
+
+  // Roles, countries and recipients shared by every tab; reloaded when an Admin adds a role.
+  const reloadMeta = useCallback(async () => {
+    try {
+      setMeta(await adminApi.meta())
+    } catch (e) {
+      setError(adminErrorMessage(e, 'Could not reload roles.'))
     }
   }, [])
 
@@ -95,7 +104,7 @@ export function AdminPage() {
         )}
         {me && meta && current?.key === 'users' && <UsersTab meta={meta} me={me} />}
         {me && meta && current?.key === 'roles' && <RolesPermissionsTab />}
-        {me && meta && current?.key === 'workflow' && <ApprovalWorkflowTab meta={meta} />}
+        {me && meta && current?.key === 'workflow' && <ApprovalWorkflowTab meta={meta} onRolesChanged={reloadMeta} />}
         {me && meta && current?.key === 'notifications' && <EmailNotificationsTab meta={meta} />}
       </main>
       </div>

@@ -15,6 +15,9 @@ Implements proposal endpoints:
 - GET /api/proposals/{proposal_id}/calculations/latest
 """
 
+import io
+import logging
+import os
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Response, UploadFile, status
@@ -86,6 +89,7 @@ from app.services.pricing_engine import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 view_perm = require_permission("proposal.view", allow_bootstrap=True)
 edit_config_perm = require_permission("proposal.edit_configurator", allow_bootstrap=True)
@@ -718,8 +722,26 @@ def export_proposal_endpoint(
         data = extract_proposal_export_data(proposal_id=proposal_id, db=db)
         code = data["proposal_code"].replace(" ", "_")
 
+        extra_headers = {}
         if fmt == "pdf":
-            stream = generate_proposal_pdf(proposal_id=proposal_id, db=db, _preloaded_data=data)
+            # The PDF is the full proposal: the generated Word document converted by an office engine,
+            # so it always matches the DOCX export. DEALDESK_PDF_ENGINE=summary keeps the previous
+            # one-page commercial summary; it is also the fallback when no converter is installed.
+            from app.services.docx_pdf_converter import PdfConverterUnavailable, convert_docx_to_pdf
+
+            engine = os.getenv("DEALDESK_PDF_ENGINE", "document").strip().lower()
+            pdf_bytes = None
+            if engine != "summary":
+                docx_stream = generate_proposal_docx(proposal_id=proposal_id, db=db, _preloaded_data=data)
+                try:
+                    pdf_bytes = convert_docx_to_pdf(docx_stream.getvalue())
+                    extra_headers["X-Proposal-PDF-Mode"] = "full-document"
+                except PdfConverterUnavailable as exc:
+                    logger.warning("Full-document PDF not available, using the commercial summary: %s", exc)
+            if pdf_bytes is None:
+                pdf_bytes = generate_proposal_pdf(proposal_id=proposal_id, db=db, _preloaded_data=data).getvalue()
+                extra_headers["X-Proposal-PDF-Mode"] = "commercial-summary"
+            stream = io.BytesIO(pdf_bytes)
             media_type = "application/pdf"
             filename = f"Proposal_{code}.pdf"
         else:
@@ -732,7 +754,8 @@ def export_proposal_endpoint(
             media_type=media_type,
             headers={
                 "Content-Disposition": f'attachment; filename="{filename}"',
-                "Access-Control-Expose-Headers": "Content-Disposition",
+                "Access-Control-Expose-Headers": "Content-Disposition, X-Proposal-PDF-Mode",
+                **extra_headers,
             },
         )
     except ProposalNotFoundError as exc:

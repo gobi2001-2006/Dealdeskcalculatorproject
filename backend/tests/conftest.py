@@ -44,6 +44,9 @@ def _validated_test_url() -> str | None:
 
 _TEST_URL = _validated_test_url()
 os.environ["DATABASE_URL"] = _TEST_URL or _UNREACHABLE_URL
+# The full-document PDF starts an office engine (LibreOffice / Word); the suite checks the commercial
+# figures through the summary PDF and covers the full-document path with a stubbed converter.
+os.environ.setdefault("DEALDESK_PDF_ENGINE", "summary")
 # Keep tests isolated from any local/dev JWT_SECRET_KEY in backend/.env (load_dotenv does not overwrite existing vars).
 os.environ.setdefault("JWT_SECRET_KEY", secrets.token_urlsafe(32))
 

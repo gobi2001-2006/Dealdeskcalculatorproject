@@ -348,7 +348,7 @@ export function PricingPage() {
               : 'bg-rose-50 text-rose-900 border-rose-200'
           }`}
         >
-          <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+          <div className="flex items-center gap-2 w-full">
             {toastType === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
             ) : toastType === 'warning' ? (

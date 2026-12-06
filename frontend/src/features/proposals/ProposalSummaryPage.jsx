@@ -242,7 +242,15 @@ export function ProposalSummaryPage() {
       link.remove()
       window.URL.revokeObjectURL(downloadUrl)
 
-      showToast(`Proposal exported successfully as ${filename}`, 'success')
+      // The server falls back to the one-page commercial summary when it has no PDF converter.
+      if (format === 'pdf' && res.headers?.['x-proposal-pdf-mode'] === 'commercial-summary') {
+        showToast(
+          `Exported ${filename} as the commercial summary only: the server has no PDF converter for the full proposal. Use the Word export for the complete document.`,
+          'warning',
+        )
+      } else {
+        showToast(`Proposal exported successfully as ${filename}`, 'success')
+      }
     } catch (err) {
       const errStatus = err.response?.status
       let detail = describeApiError(err, 'Export failed')
@@ -299,7 +307,7 @@ export function ProposalSummaryPage() {
               : 'bg-rose-50 text-rose-900 border-rose-200'
           }`}
         >
-          <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+          <div className="flex items-center gap-2 w-full">
             {toastType === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
             ) : toastType === 'warning' ? (
@@ -313,7 +321,7 @@ export function ProposalSummaryPage() {
       )}
 
       <div className="flex-1 overflow-y-auto bg-white">
-        <main className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6" aria-label="Proposal Summary Workspace">
+        <main className="w-full p-4 sm:p-6 lg:p-8 space-y-6" aria-label="Proposal Summary Workspace">
           {loadError && (
             <div role="alert" className="p-4 rounded-lg border border-rose-200 bg-rose-50 text-[12px] text-rose-900">
               {loadError}

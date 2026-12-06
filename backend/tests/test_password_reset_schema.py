@@ -90,7 +90,9 @@ def test_alembic_single_head_and_offline_sql():
     cfg.set_main_option("script_location", str(BACKEND_ROOT / "migrations"))
     sd = ScriptDirectory.from_config(cfg)
     heads = sd.get_heads()
-    assert heads == ["f9a0b1c2d3e4"]
+    # a0b1c2d3e4f5 (custom roles) follows the password-reset revision.
+    assert heads == ["a0b1c2d3e4f5"]
+    assert sd.get_revision("a0b1c2d3e4f5").down_revision == "f9a0b1c2d3e4"
 
     rev = sd.get_revision("f9a0b1c2d3e4")
     assert rev is not None

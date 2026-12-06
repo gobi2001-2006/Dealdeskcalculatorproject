@@ -1041,3 +1041,112 @@ def test_country_wise_discounts_in_docx_and_pdf_export(export_env):
     assert "Bundle Deployment" in pdf_text
     assert "5%" in pdf_text
     assert "Multi-Year Commitment" in pdf_text
+
+
+# ---------------------------------------------------------------------------------------------
+# Template fidelity (content sections follow the template's own layout) and full-document PDF
+# ---------------------------------------------------------------------------------------------
+def _proposal_with_content(env):
+    tier_fee = {str(env.ids.tiers[0]): {"fixed_fee": "100000", "unit_rate": "30"}}
+    set_rate(env, env.ids.india, "shared_cloud", "platform", "ess", tier_fees=tier_fee)
+    prop_id, _ = create_and_calc_proposal(
+        env, env.ids.india, "shared_cloud", "platform", "ess", headcount=100, term_months=12, curr_id=env.ids.inr
+    )
+    sections = {
+        "executive_summary": {"customer_introduction": "Intro line one\nIntro line two",
+                              "customer_objectives": "1. First objective\n2. Second objective"},
+        "scope_of_work": {"in_scope": "Setup of staging\nData migration", "out_of_scope": "Custom reports"},
+        "customization_integration": {"none_required": True},
+        "terms_conditions": {"commercial_tc": "Exclusive of tax", "proposal_validity_days": 0,
+                             "change_request_rates": [{"role": "Project Manager", "rate_per_day": 1000, "currency": "INR"}],
+                             "payment_milestones": [{"milestone": "Signing", "percentage": 100}]},
+        "fitment_document": {"fitment_text": "Fits"},
+    }
+    res = env.client.put(f"/api/proposals/{prop_id}/content", json={"sections": sections})
+    assert res.status_code == 200, res.text
+    return prop_id
+
+
+def test_docx_content_follows_template_layout(export_env):
+    env = export_env
+    prop_id = _proposal_with_content(env)
+    doc = docx.Document(io.BytesIO(env.client.get(f"/api/proposals/{prop_id}/export?format=docx").content))
+    texts = [p.text for p in doc.paragraphs]
+
+    # Cover page and page footer are filled in: no template placeholder is left anywhere.
+    import zipfile
+
+    from docx.oxml.ns import qn
+    raw = env.client.get(f"/api/proposals/{prop_id}/export?format=docx").content
+    parts = zipfile.ZipFile(io.BytesIO(raw))
+    xml_text = " ".join(parts.read(n).decode("utf-8") for n in parts.namelist()
+                        if n.startswith("word/") and n.endswith(".xml"))
+    assert "Company_Name" not in xml_text and "Document Title" not in xml_text
+    customer = next(r.cells[1].text for t in doc.tables for r in t.rows
+                    if len(r.cells) > 1 and r.cells[0].text.strip() == "Company Name")
+    cover = "".join(t.text or "" for t in doc.element.body.iter(qn("w:t")))
+    assert f"Submitted to {customer}" in cover
+    footer_text = "".join(t.text or "" for t in doc.sections[0].footer._element.iter(qn("w:t")))
+    code = env.client.get(f"/api/proposals/{prop_id}/export/commercials").json()["proposal_code"]
+    assert f"Proposal {code}" in footer_text
+    assert doc.core_properties.title.startswith(f"Proposal {code}")
+
+    # Possessive heading, not "<Customer>’S".
+    assert any(t.endswith("’s Objectives:") for t in texts) and not any("’S Objectives" in t for t in texts)
+    # Each entered line is its own paragraph, formatted like the template body (no manual line breaks).
+    assert "Intro line one" in texts and "Intro line two" in texts
+    body = next(p for p in doc.paragraphs if p.text.startswith("Adrenalin eSystems (Adrenalin) is a global"))
+    intro = next(p for p in doc.paragraphs if p.text == "Intro line one")
+    assert intro.style.name == body.style.name
+    assert intro.paragraph_format.alignment == body.paragraph_format.alignment
+    # A validity that was never entered is not printed as "0 calendar days".
+    assert not any("valid for 0 calendar days" in t for t in texts)
+
+    # In-Scope table: the ID stays in the first cell and the text in the last (wide) cell.
+    in_scope = next(t for t in doc.tables if t.rows[0].cells[-1].text.strip() == "In-Scope")
+    first_row = in_scope.rows[1]
+    assert first_row.cells[0].text == "1" and first_row.cells[-1].text == "Setup of staging"
+    assert len(in_scope.rows) == 3
+    # Change request rates: the entered rate only; no invented offsite rate.
+    cr = next(t for t in doc.tables if len(t.rows[0].cells) > 1 and "Onsite" in t.rows[0].cells[1].text)
+    assert cr.rows[1].cells[0].text == "Project Manager"
+    assert "1,000.00" in cr.rows[1].cells[1].text and cr.rows[1].cells[-1].text == "—"
+    assert "(INR)" in cr.rows[0].cells[1].text
+
+
+def test_pdf_is_the_full_document_when_a_converter_exists(export_env, monkeypatch):
+    env = export_env
+    prop_id = _proposal_with_content(env)
+    seen = {}
+
+    def fake_convert(docx_bytes):
+        seen["docx"] = docx.Document(io.BytesIO(docx_bytes))
+        out = fitz.open()
+        out.new_page().insert_text((72, 72), "converted")
+        return out.tobytes()
+
+    monkeypatch.setenv("DEALDESK_PDF_ENGINE", "document")
+    monkeypatch.setattr("app.services.docx_pdf_converter.convert_docx_to_pdf", fake_convert)
+    res = env.client.get(f"/api/proposals/{prop_id}/export?format=pdf")
+    assert res.status_code == 200 and res.headers["X-Proposal-PDF-Mode"] == "full-document"
+    # The PDF was made from the same Word document as the DOCX export (all sections present).
+    headings = [p.text for p in seen["docx"].paragraphs]
+    for section in ("Executive Summary", "Scope of Work", "Commercials", "Annexure 3 – Legal Terms & Conditions"):
+        assert any(h.startswith(section) for h in headings), section
+    assert "converted" in fitz.open(stream=res.content, filetype="pdf")[0].get_text()
+
+
+def test_pdf_falls_back_to_commercial_summary_without_a_converter(export_env, monkeypatch):
+    from app.services.docx_pdf_converter import PdfConverterUnavailable
+
+    env = export_env
+    prop_id = _proposal_with_content(env)
+
+    def unavailable(_):
+        raise PdfConverterUnavailable("none")
+
+    monkeypatch.setenv("DEALDESK_PDF_ENGINE", "document")
+    monkeypatch.setattr("app.services.docx_pdf_converter.convert_docx_to_pdf", unavailable)
+    res = env.client.get(f"/api/proposals/{prop_id}/export?format=pdf")
+    assert res.status_code == 200 and res.headers["X-Proposal-PDF-Mode"] == "commercial-summary"
+    assert "FINAL COMMERCIAL SUMMARY" in fitz.open(stream=res.content, filetype="pdf")[0].get_text()

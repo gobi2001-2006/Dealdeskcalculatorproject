@@ -210,18 +210,17 @@ def test_05_workflow_ceilings_sla_matrix_and_regional_bh(pg_client, pg_seed_ids,
     listed = {t["threshold_type"]: float(t["value_pct"]) for t in pg_client.get("/api/masters/approval-thresholds", headers=admin).json()}
     assert listed == {"line_discount": 15.0, "overall_discount": 20.0, "gm_floor": 30.0}
 
-    # Regional Business Head mapping: India -> Rahul (must hold the BH role), with the India country.
+    # A region has a name, sub-regions and countries. Its Business Head is not set here: it is the
+    # Business Head user whose region is set on Admin -> Users (Rahul, India). An old client that
+    # still sends business_head_user_id is ignored.
     india = next(r for r in body["regions"] if r["name"] == "India")
-    wrong = pg_client.patch(f"/api/admin/regions/{india['id']}", headers=admin,
-                            json={"name": "India", "business_head_user_id": people["sales"]["id"]})
-    assert wrong.status_code == 400
     ok = pg_client.patch(f"/api/admin/regions/{india['id']}", headers=admin, json={
-        "name": "India", "sub_regions": "South, North", "business_head_user_id": people["bh_in"]["id"],
+        "name": "India", "sub_regions": "South, North", "business_head_user_id": people["sales"]["id"],
         "country_ids": [pg_seed_ids.india_id]})
     assert ok.status_code == 200, ok.text
     regions = pg_client.get("/api/admin/workflow", headers=admin).json()["regions"]
     india = next(r for r in regions if r["name"] == "India")
-    assert india["business_head_name"] == "Rahul BH" and [c["id"] for c in india["countries"]] == [pg_seed_ids.india_id]
+    assert "business_head_user_id" not in india and [c["id"] for c in india["countries"]] == [pg_seed_ids.india_id]
 
 
 def _ready(monkeypatch):
@@ -345,11 +344,7 @@ def test_07d_route_uses_the_region_imported_from_hubspot(pg_client, pg_engine, p
 
     _ready(monkeypatch)
     admin = H(people["admin"]["id"])
-    regions = pg_client.get("/api/admin/regions", headers=admin).json()
-    gulf = next(r for r in regions if r["name"] == "Middle East")
-    assert pg_client.patch(f"/api/admin/regions/{gulf['id']}", headers=admin, json={
-        "name": "Middle East", "business_head_user_id": people["bh_me"]["id"]}).status_code == 200
-
+    # Faisal heads Middle East through his user region (Admin -> Users); no region mapping is needed.
     pid = make_proposal(pg_client, pg_seed_ids, suffix="ADM-HSREG")["id"]  # primary country: India (region India)
     assert add_pack_line(pg_client, pg_seed_ids, pid, discount="18").status_code == 201
 
@@ -656,3 +651,73 @@ def test_10_disabled_rule_sends_nothing(pg_engine, people):
         assert dispatch(s, "final_completed", None, {}) == []          # disabled in test_09
         assert dispatch(s, "sla_reminder", None, {}) == []             # off by default
         s.rollback()
+
+
+def test_11_admin_can_add_a_role_and_assign_it(pg_client, pg_engine, people):
+    admin = H(people["admin"]["id"])
+    assert pg_client.post("/api/admin/roles", json={"name": "Finance Controller"}, headers=H(people["sales"]["id"])).status_code == 403
+    assert pg_client.post("/api/admin/roles", json={"name": "  "}, headers=admin).status_code == 400
+    created = pg_client.post("/api/admin/roles", json={"name": "Finance Controller", "description": "Reviews invoices"},
+                             headers=admin)
+    assert created.status_code == 201, created.text
+    role = created.json()
+    assert (role["code"], role["label"], role["is_custom"]) == ("finance_controller", "Finance Controller", True)
+    assert pg_client.post("/api/admin/roles", json={"name": "finance controller"}, headers=admin).status_code == 409
+    # The name of a built-in role is taken too (whatever it is called in this database).
+    builtin = next(r for r in pg_client.get("/api/admin/meta", headers=admin).json()["roles"] if r["code"] == "sales_lead")
+    assert pg_client.post("/api/admin/roles", json={"name": builtin["label"].upper()}, headers=admin).status_code == 409
+
+    # It appears in the matrix with no permissions, and can be granted some and given to a user.
+    matrix = pg_client.get("/api/admin/roles-permissions", headers=admin).json()
+    assert matrix["grants"]["finance_controller"] == []
+    saved = pg_client.put("/api/admin/roles-permissions", headers=admin,
+                          json={"grants": {"finance_controller": ["proposal.view"]}})
+    assert saved.status_code == 200 and saved.json()["grants"]["finance_controller"] == ["proposal.view"]
+    user = pg_client.post("/api/admin/users", headers=admin, json={
+        "full_name": "Fin User", "email": "fin.user@t.test", "role": "finance_controller", "region": "Global"})
+    assert user.status_code == 201, user.text
+    assert user.json()["role"] == "finance_controller"
+
+    # The new role is offered everywhere roles are chosen: shared role list and email recipients.
+    meta = pg_client.get("/api/admin/meta", headers=admin).json()
+    assert "finance_controller" in [r["code"] for r in meta["roles"]]
+    assert "finance_controller" in meta["recipient_roles"]
+    assert meta["recipient_labels"]["finance_controller"] == "Finance Controller"
+    rule = pg_client.get("/api/admin/notifications/rules", headers=admin).json()[0]
+    upd = pg_client.put(f"/api/admin/notifications/rules/{rule['event_code']}", headers=admin,
+                        json={"recipient_roles": rule["recipient_roles"] + ["finance_controller"]})
+    assert upd.status_code == 200, upd.text
+    pg_client.put(f"/api/admin/notifications/rules/{rule['event_code']}", headers=admin,
+                  json={"recipient_roles": rule["recipient_roles"]})
+    with pg_engine.begin() as conn:
+        conn.execute(text("DELETE FROM user_roles ur USING roles r WHERE ur.role_id = r.id AND r.code = 'finance_controller'"))
+
+
+def test_12_delete_role_rules(pg_client, people):
+    admin = H(people["admin"]["id"])
+    assert pg_client.delete("/api/admin/roles/admin", headers=admin).status_code == 409          # never
+    assert pg_client.delete("/api/admin/roles/no_such_role", headers=admin).status_code == 404
+    blocked = pg_client.delete("/api/admin/roles/business_head", headers=admin)                   # has users
+    assert blocked.status_code == 409 and "user(s)" in blocked.json()["detail"]
+
+    role = pg_client.post("/api/admin/roles", json={"name": "Temp Reviewer"}, headers=admin).json()
+    code = role["code"]
+    assert pg_client.delete(f"/api/admin/roles/{code}", headers=H(people["sales"]["id"])).status_code == 403
+
+    # Used as the escalation role -> kept until another role is chosen.
+    wf = pg_client.get("/api/admin/workflow", headers=admin).json()
+    sla = wf["sla"]
+    assert pg_client.put("/api/admin/workflow", headers=admin, json={"sla": {**sla, "escalation_role": code}}).status_code == 200
+    esc = pg_client.delete(f"/api/admin/roles/{code}", headers=admin)
+    assert esc.status_code == 409 and "escalate" in esc.json()["detail"]
+    assert pg_client.put("/api/admin/workflow", headers=admin, json={"sla": sla}).status_code == 200
+
+    # Listed as an email recipient -> removed from the rule when the role is deleted.
+    rule = pg_client.get("/api/admin/notifications/rules", headers=admin).json()[0]
+    pg_client.put(f"/api/admin/notifications/rules/{rule['event_code']}", headers=admin,
+                  json={"recipient_roles": rule["recipient_roles"] + [code]})
+    assert pg_client.delete(f"/api/admin/roles/{code}", headers=admin).status_code == 204
+    after = next(r for r in pg_client.get("/api/admin/notifications/rules", headers=admin).json()
+                 if r["event_code"] == rule["event_code"])
+    assert code not in after["recipient_roles"]
+    assert code not in [r["code"] for r in pg_client.get("/api/admin/meta", headers=admin).json()["roles"]]

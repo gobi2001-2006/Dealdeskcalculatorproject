@@ -1370,14 +1370,9 @@ def decide_problem(*, approval: Approval, stage, region: Optional[str], user: Op
 
 
 def headed_regions(db: Session, user_id: int) -> frozenset:
-    """Active regions (lower case) whose Business Head is this user; one person may head several."""
-    from app.models.admin import Region
-
-    return frozenset(
-        name.strip().lower() for name in db.execute(
-            select(Region.name).where(Region.business_head_user_id == user_id, Region.status == "active")
-        ).scalars()
-    )
+    """Extra regions a user heads beyond their own region. None since Phase 2.1: a Business Head's region
+    is set only on Admin -> Users (the user's region), so the regional check reads that alone."""
+    return frozenset()
 
 
 def _stage_assignee(stage, region: str, db: Session) -> Optional[User]:
