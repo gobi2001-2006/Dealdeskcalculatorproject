@@ -9,7 +9,6 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { CatalogueTopNav } from '../catalogue/CatalogueTopNav'
-import { SummaryStrip } from '../catalogue/SummaryStrip'
 import { PacksSidebar } from './PacksSidebar'
 import { PackEditor } from './PackEditor'
 import { DeletePackModal } from './DeletePackModal'
@@ -395,12 +394,6 @@ export function PacksPage() {
     <div className="h-screen w-full flex flex-col bg-white overflow-hidden text-slate-800 antialiased font-sans">
       {/* 1. Top Navigation with Pack Builder highlighted */}
       <CatalogueTopNav activeSection="packs" />
-
-      {/* 2. Commercial Summary Strip */}
-      <SummaryStrip
-        productLinesCount={families.length}
-        totalProductsCount={products.length}
-      />
 
       {/* Backend Integration Status Banner */}
       <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2 flex items-center justify-between text-[11px] text-slate-500">

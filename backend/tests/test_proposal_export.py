@@ -599,7 +599,7 @@ def test_multi_country_proposal_currency_conversion(export_env):
     assert res_docx.status_code == 200
     doc = docx.Document(io.BytesIO(res_docx.content))
     table_texts = "\n".join(" ".join(cell.text for cell in row.cells) for tbl in doc.tables for row in tbl.rows)
-    assert "20,400.00" in table_texts
+    assert "20,400" in table_texts
     assert "India" in table_texts
     assert "United States" in table_texts
 
@@ -785,8 +785,9 @@ def test_defect_6_fx_rounding_difference_reconciled_in_presentation_without_alte
     assert res_docx.status_code == 200
     doc = docx.Document(io.BytesIO(res_docx.content))
     table_text = "\n".join(" ".join(cell.text for cell in r.cells) for tbl in doc.tables for r in tbl.rows)
-    assert "FX Conversion Rounding Adjustment*" in table_text
-    assert "$1,394,438.51" in table_text
+    # Document amounts are whole values, so a cent-level FX rounding row is not shown in the DOCX.
+    assert "FX Conversion Rounding Adjustment*" not in table_text
+    assert "$1,394,439" in table_text
 
     res_pdf = c.get(f"/api/proposals/{prop_id}/export?format=pdf")
     assert res_pdf.status_code == 200
@@ -849,7 +850,7 @@ def test_calculation_details_pepm_exact_section4_validation(export_env):
     assert det["reporting_currency"] == "USD"
     assert det["fx_rate"] == pytest.approx(0.012, rel=1e-6)
     steps_text = "\n".join(f"{s['label']} | {s['formula_docx']} | {s['result_docx']}" for s in det["steps"])
-    for expected in ["9,968,000.00", "5.88%", "586,118.40", "9,381,881.60", "9%", "844,369.34", "8,537,512.26", "0.012", "102,450.15", "21,953.60"]:
+    for expected in ["9,968,000", "5.88%", "586,118", "9,381,882", "9%", "844,369", "8,537,512", "0.012", "102,450", "21,954"]:
         assert expected in steps_text
 
     # 2. Verify DOCX content and strict ordering (Commercial Calculation Details BEFORE Final Commercial Summary)
@@ -866,7 +867,7 @@ def test_calculation_details_pepm_exact_section4_validation(export_env):
     assert "T&C for above Commercials" in linear_docx
     assert "Payment Terms" in linear_docx
     assert "Terms of Proposal" in linear_docx
-    for expected in ["200.00", "890", "56 months", "9,968,000.00", "586,118.40", "9,381,881.60", "844,369.34", "8,537,512.26", "0.012", "$102,450.15", "$21,953.60"]:
+    for expected in ["200", "890", "56 months", "9,968,000", "586,118", "9,381,882", "844,369", "8,537,512", "0.012", "$102,450", "$21,954"]:
         assert expected in linear_docx
 
     # 3. Verify PDF content and strict ordering
@@ -896,7 +897,7 @@ def test_calculation_details_platform_subscription_and_license_amc_before_summar
 
     docx_a = _extract_docx_linear_text(docx.Document(io.BytesIO(c.get(f"/api/proposals/{prop_a}/export?format=docx").content)))
     assert docx_a.find("Commercial Calculation Details") < docx_a.find("Final Commercial Summary")
-    assert "Platform" in docx_a and "500,000.00" in docx_a  # 250,000/yr * 2 yrs
+    assert "Platform" in docx_a and "500,000" in docx_a  # 250,000/yr * 2 yrs
 
     pdf_a = "\n".join(p.get_text() for p in fitz.open(stream=c.get(f"/api/proposals/{prop_a}/export?format=pdf").content, filetype="pdf"))
     assert pdf_a.find("COMMERCIAL CALCULATION DETAILS") < pdf_a.find("FINAL COMMERCIAL SUMMARY")
@@ -1055,7 +1056,8 @@ def _proposal_with_content(env):
     sections = {
         "executive_summary": {"customer_introduction": "Intro line one\nIntro line two",
                               "customer_objectives": "1. First objective\n2. Second objective"},
-        "scope_of_work": {"in_scope": "Setup of staging\nData migration", "out_of_scope": "Custom reports"},
+        "scope_of_work": {"in_scope": "Setup of staging\nData migration", "out_of_scope": "Custom reports",
+                          "license": "Licensed Software: Adrenalin HCM\nContract Duration: 12 Months"},
         "customization_integration": {"none_required": True},
         "terms_conditions": {"commercial_tc": "Exclusive of tax", "proposal_validity_days": 0,
                              "change_request_rates": [{"role": "Project Manager", "rate_per_day": 1000, "currency": "INR"}],
@@ -1064,6 +1066,11 @@ def _proposal_with_content(env):
     }
     res = env.client.put(f"/api/proposals/{prop_id}/content", json={"sections": sections})
     assert res.status_code == 200, res.text
+    from app.models.proposals import ProposalContact
+    with env.Session() as s:
+        s.add(ProposalContact(proposal_id=prop_id, name="Primary Person", email="primary@example.com",
+                              role_title="HR Head", is_primary=True))
+        s.commit()
     return prop_id
 
 
@@ -1088,7 +1095,7 @@ def test_docx_content_follows_template_layout(export_env):
     assert f"Submitted to {customer}" in cover
     footer_text = "".join(t.text or "" for t in doc.sections[0].footer._element.iter(qn("w:t")))
     code = env.client.get(f"/api/proposals/{prop_id}/export/commercials").json()["proposal_code"]
-    assert f"Proposal {code}" in footer_text
+    assert f"Proposal {code}" not in footer_text  # the page footer carries no reference line
     assert doc.core_properties.title.startswith(f"Proposal {code}")
 
     # Possessive heading, not "<Customer>’S".
@@ -1110,8 +1117,38 @@ def test_docx_content_follows_template_layout(export_env):
     # Change request rates: the entered rate only; no invented offsite rate.
     cr = next(t for t in doc.tables if len(t.rows[0].cells) > 1 and "Onsite" in t.rows[0].cells[1].text)
     assert cr.rows[1].cells[0].text == "Project Manager"
-    assert "1,000.00" in cr.rows[1].cells[1].text and cr.rows[1].cells[-1].text == "—"
+    assert "1,000" in cr.rows[1].cells[1].text and cr.rows[1].cells[-1].text == "—"
     assert "(INR)" in cr.rows[0].cells[1].text
+
+    # Licence scope lines sit in the company box (not as loose paragraphs), under the template's
+    # navy table-header colour; the contact row holds the proposal's primary contact.
+    company = next(t for t in doc.tables if t.rows[0].cells[0].text.strip() == "Company Name")
+    box = {r.cells[0].text.strip(): r.cells[1].text.strip() for r in company.rows}
+    assert box["Licensed Software"] == "Adrenalin HCM" and box["Contract Duration"] == "12 Months"
+    assert "Licensed Software: Adrenalin HCM" not in texts
+    assert "Primary Person" in box["Contact Person / Details"]
+    assert "primary@example.com" in box["Contact Person / Details"]
+    module_tbl = next(t for t in doc.tables if len(t.rows[0].cells) > 2 and "Sub Module" in t.rows[0].cells[2].text)
+    header_fill = module_tbl.rows[0].cells[0]._tc.tcPr.find(qn("w:shd")).get(qn("w:fill"))
+    assert company.rows[0].cells[0]._tc.tcPr.find(qn("w:shd")).get(qn("w:fill")) == header_fill
+
+    # Proposed Modules: rebuilt from the priced pack (family / product / features) with its volume.
+    from app.models.catalogue import Feature, PackItem
+    with env.Session() as s:
+        feats = s.query(Feature).join(PackItem, PackItem.feature_id == Feature.id).filter(
+            PackItem.pack_version_id == env.ids.pv).all()
+        expected = {(f.product.product_family.name, f.product.name, f.name) for f in feats}
+    rows = [[c.text.strip() for c in r.cells] for r in module_tbl.rows[1:]]
+    assert {r[2] for r in rows} == {e[2] for e in expected}
+    assert rows[0][0] in {e[0] for e in expected} and rows[0][1] in {e[1] for e in expected}
+    assert rows[0][3].startswith("100")
+
+    # Every heading the export adds is the size of the template's "Objectives:" heading.
+    objectives = next(p for p in doc.paragraphs if p.text.endswith("Objectives:"))
+    size = next(r.font.size for r in objectives.runs if r.text.strip())
+    for title in ("Commercial Calculation Details", "Final Commercial Summary"):
+        added = next(p for p in doc.paragraphs if p.text == title)
+        assert all(r.font.size == size for r in added.runs)
 
 
 def test_pdf_is_the_full_document_when_a_converter_exists(export_env, monkeypatch):
@@ -1150,3 +1187,55 @@ def test_pdf_falls_back_to_commercial_summary_without_a_converter(export_env, mo
     res = env.client.get(f"/api/proposals/{prop_id}/export?format=pdf")
     assert res.status_code == 200 and res.headers["X-Proposal-PDF-Mode"] == "commercial-summary"
     assert "FINAL COMMERCIAL SUMMARY" in fitz.open(stream=res.content, filetype="pdf")[0].get_text()
+
+
+def test_docx_uses_the_templates_declared_font_substitute(export_env):
+    """The template's body style names a font with no font data of its own ("Inter 18pt 18pt") and
+    declares Calibri as its alternative; the export applies that so Word and the PDF render the
+    same Calibri text as the template every time."""
+    import re
+    import zipfile
+
+    env = export_env
+    prop_id = _proposal_with_content(env)
+    raw = env.client.get(f"/api/proposals/{prop_id}/export?format=docx").content
+    parts = zipfile.ZipFile(io.BytesIO(raw))
+    styles = parts.read("word/styles.xml").decode("utf-8")
+    body = parts.read("word/document.xml").decode("utf-8")
+    font_table = parts.read("word/fontTable.xml").decode("utf-8")
+    alt = re.search(r'<w:font w:name="Inter 18pt 18pt">.*?<w:altName w:val="([^"]+)"', font_table, re.S)
+    assert alt is not None and alt.group(1) == "Calibri"  # declared by the template itself
+    assert 'w:ascii="Inter 18pt 18pt"' not in styles and 'w:ascii="Inter 18pt 18pt"' not in body
+    normal = re.search(r'<w:style [^>]*w:styleId="Normal".*?</w:style>', styles, re.S).group(0)
+    assert 'w:ascii="Calibri"' in normal
+    # Fonts that have real font data (e.g. the "Inter 18pt" headings) are untouched.
+    assert 'Inter 18pt"' in styles or 'Inter 18pt"' in body
+
+
+def test_docx_layout_keeps_headings_with_content_and_aligns_lists(export_env):
+    """Headings / captions stay with their table or picture, no blank line follows a heading, and
+    body lists start at the heading's left edge — also for dynamically added content."""
+    from docx.oxml.ns import qn
+
+    from app.services.proposal_export_service import _heading_style_ids, _para_is_blank, _para_style_id
+
+    env = export_env
+    prop_id = _proposal_with_content(env)
+    doc = docx.Document(io.BytesIO(env.client.get(f"/api/proposals/{prop_id}/export?format=docx").content))
+    body = list(doc.element.body.iterchildren())
+    headings = _heading_style_ids(doc)
+    text = lambda e: "".join(t.text or "" for t in e.iter(qn("w:t"))).strip()  # noqa: E731
+
+    for i, el in enumerate(body[:-1]):
+        if el.tag == qn("w:p") and _para_style_id(el) in headings and text(el):
+            assert el.find(f"{qn('w:pPr')}/{qn('w:keepNext')}") is not None, text(el)
+            assert not _para_is_blank(body[i + 1]), f"blank line after heading {text(el)!r}"
+
+    for label in ("Customization:", "Integration:"):
+        el = next(e for e in body if e.tag == qn("w:p") and text(e) == label)
+        assert el.find(f"{qn('w:pPr')}/{qn('w:keepNext')}") is not None
+
+    # First-level body list items: the number starts at the left margin (left indent == hanging).
+    tc = next(p for p in doc.paragraphs if p.text.startswith("The above commercials are exclusive of Tax"))
+    ind = tc._p.find(f"{qn('w:pPr')}/{qn('w:ind')}")
+    assert ind is not None and ind.get(qn("w:left")) == ind.get(qn("w:hanging"))

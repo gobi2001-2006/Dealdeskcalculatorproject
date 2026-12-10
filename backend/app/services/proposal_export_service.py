@@ -23,11 +23,13 @@ Guiding Principles:
 from __future__ import annotations
 
 import io
+import math
+from decimal import ROUND_HALF_UP, Decimal
 import os
 from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import docx
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
@@ -86,7 +88,12 @@ class IncompleteCommercialError(ProposalExportError):
     pass
 
 
-def format_money(value: Any, currency_code: str = "", decimals: int = 2) -> str:
+MONEY_DECIMALS = 0  # amounts in the proposal document's tables are shown as whole (rounded) values
+RATE_DECIMALS = 2  # unit/day rates keep their real fraction (₹80, $2.75) so a price is never misstated
+FX_RATE_DECIMALS = 2  # FX rates of 1 or more (83.33)
+
+
+def format_money(value: Any, currency_code: str = "", decimals: int = MONEY_DECIMALS) -> str:
     """Format numeric value with standard currency symbols and commas."""
     if value is None or value == "":
         return "—"
@@ -96,8 +103,21 @@ def format_money(value: Any, currency_code: str = "", decimals: int = 2) -> str:
         return "—"
 
     symbol = CURRENCY_SYMBOLS.get((currency_code or "").upper(), f"{currency_code} " if currency_code else "")
+    # Money rounds half up (1,234.5 -> 1,235), not Python's round-half-to-even.
+    if math.isfinite(num):
+        num = Decimal(str(num)).quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
     formatted = f"{num:,.{decimals}f}"
     return f"{symbol}{formatted}"
+
+
+def format_rate(value: Any, currency_code: str = "") -> str:
+    """A unit price or day rate: up to RATE_DECIMALS decimals, trailing zeroes dropped (₹80, $2.75)."""
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return format_money(value, currency_code)
+    places = RATE_DECIMALS if round(num, RATE_DECIMALS) != round(num) else 0
+    return format_money(num, currency_code, decimals=places)
 
 
 def format_money_pdf(value: Any, currency_code: str = "", decimals: int = 2) -> str:
@@ -127,12 +147,15 @@ def format_contract_duration(months: int) -> str:
 
 
 def _format_fx_rate(fx_rate: float) -> str:
-    """Format FX multiplier up to 8 decimals without trailing zeroes."""
+    """Format the FX multiplier for display without trailing zeroes: a rate of 1 or more with
+    FX_RATE_DECIMALS decimals (83.33), a smaller rate with up to 8 decimals so it does not round
+    away (0.01204819)."""
     try:
         val = float(fx_rate)
     except (TypeError, ValueError):
         return "1"
-    s = f"{val:.8f}".rstrip("0").rstrip(".")
+    places = FX_RATE_DECIMALS if abs(val) >= 1 else 8
+    s = f"{val:.{places}f}".rstrip("0").rstrip(".")
     return s or "0"
 
 
@@ -234,7 +257,7 @@ def _build_product_calculation_details(
             )
             add_step(
                 f"{t_name}: License Fee (One-Time)",
-                f"License Rate × License Qty = {format_money(rate, n_curr)} × {qty_str}"
+                f"License Rate × License Qty = {format_rate(rate, n_curr)} × {qty_str}"
                 + (f" + Fixed Fee {format_money(p_fee, n_curr)}" if p_fee > 0 else ""),
                 f"License Rate x License Qty = {format_money_pdf(rate, n_curr)} x {qty_str}"
                 + (f" + Fixed Fee {format_money_pdf(p_fee, n_curr)}" if p_fee > 0 else ""),
@@ -278,10 +301,10 @@ def _build_product_calculation_details(
                 format_money_pdf(contract_p_fee, n_curr),
             )
             if basis == "annual":
-                sub_docx = f"Annual Rate × {uom_lbl} × ({term_years_frac}) = {format_money(rate, n_curr)} × {qty_str} × ({term_years_frac})"
+                sub_docx = f"Annual Rate × {uom_lbl} × ({term_years_frac}) = {format_rate(rate, n_curr)} × {qty_str} × ({term_years_frac})"
                 sub_pdf = f"Annual Rate x {uom_lbl} x ({term_years_frac}) = {format_money_pdf(rate, n_curr)} x {qty_str} x ({term_years_frac})"
             else:
-                sub_docx = f"Monthly Rate × {uom_lbl} × Contract Months = {format_money(rate, n_curr)} × {qty_str} × {term_months} months"
+                sub_docx = f"Monthly Rate × {uom_lbl} × Contract Months = {format_rate(rate, n_curr)} × {qty_str} × {term_months} months"
                 sub_pdf = f"Monthly Rate x {uom_lbl} x Contract Months = {format_money_pdf(rate, n_curr)} x {qty_str} x {term_months} mo"
             add_step(
                 f"{t_name}: Contract Subscription",
@@ -301,7 +324,7 @@ def _build_product_calculation_details(
             gross_label = "Gross Annual Subscription"
             add_step(
                 f"{t_name}: {gross_label}",
-                f"Annual Rate × {uom_lbl} × ({term_years_frac}) = {format_money(rate, n_curr)} × {qty_str} × ({term_years_frac})",
+                f"Annual Rate × {uom_lbl} × ({term_years_frac}) = {format_rate(rate, n_curr)} × {qty_str} × ({term_years_frac})",
                 f"Annual Rate x {uom_lbl} x ({term_years_frac}) = {format_money_pdf(rate, n_curr)} x {qty_str} x ({term_years_frac})",
                 format_money(gross_item, n_curr),
                 format_money_pdf(gross_item, n_curr),
@@ -311,7 +334,7 @@ def _build_product_calculation_details(
             gross_label = "Gross PEPM"
             add_step(
                 f"{t_name}: {gross_label}",
-                f"PEPM Rate × Employee Count × Contract Months = {format_money(rate, n_curr)} × {qty_str} × {term_months} months",
+                f"PEPM Rate × Employee Count × Contract Months = {format_rate(rate, n_curr)} × {qty_str} × {term_months} months",
                 f"PEPM Rate x Employees x Contract Months = {format_money_pdf(rate, n_curr)} x {qty_str} x {term_months} mo",
                 format_money(gross_item, n_curr),
                 format_money_pdf(gross_item, n_curr),
@@ -385,7 +408,7 @@ def _build_product_calculation_details(
             s_tot = float(srv.get("service_line_total") or 0.0)
             add_step(
                 f"Service: {role}",
-                f"Man-Days × Day Rate ({format_money(hr_r, s_curr)}/hr × {hrs:g}h) = {days:g} days × {format_money(day_r, s_curr)}",
+                f"Man-Days × Day Rate ({format_rate(hr_r, s_curr)}/hr × {hrs:g}h) = {days:g} days × {format_rate(day_r, s_curr)}",
                 f"Man-Days x Day Rate ({format_money_pdf(hr_r, s_curr)}/hr x {hrs:g}h) = {days:g}d x {format_money_pdf(day_r, s_curr)}",
                 format_money(s_tot, s_curr),
                 format_money_pdf(s_tot, s_curr),
@@ -869,26 +892,119 @@ def _set_cell_background(cell, hex_color: str):
 
 
 def _set_cell_padding(cell, top=120, bottom=120, left=150, right=150):
-    """Set cell padding (in dxa: 20 dxa = 1 pt)."""
+    """Set cell padding (in dxa: 20 dxa = 1 pt). A side given as None keeps the table's default."""
     tcPr = cell._tc.get_or_add_tcPr()
     for mar in tcPr.findall(qn("w:tcMar")):
         tcPr.remove(mar)
+    sides = (("top", top), ("bottom", bottom), ("left", left), ("right", right))
     mar_xml = (
         f'<w:tcMar {nsdecls("w")}>'
-        f'<w:top w:w="{top}" w:type="dxa"/>'
-        f'<w:bottom w:w="{bottom}" w:type="dxa"/>'
-        f'<w:left w:w="{left}" w:type="dxa"/>'
-        f'<w:right w:w="{right}" w:type="dxa"/>'
-        f'</w:tcMar>'
+        + "".join(f'<w:{side} w:w="{val}" w:type="dxa"/>' for side, val in sides if val is not None)
+        + '</w:tcMar>'
     )
     tcPr.append(parse_xml(mar_xml))
 
 
+def _set_table_column_widths(table, col_widths_in: List[float]) -> None:
+    """Give a generated table its intended column proportions (in inches), scaled down to fit the
+    document's text width. Rows added later take their cell widths from these grid columns."""
+    widths = [Inches(w) for w in col_widths_in]
+    try:
+        doc = table.part.document
+        avail = min(s.page_width - s.left_margin - s.right_margin for s in doc.sections)
+    except Exception:
+        avail = None
+    total = sum(widths)
+    scale = min(1.0, avail / total) if avail and total else 1.0
+    grid_cols = table._tbl.tblGrid.findall(qn("w:gridCol"))
+    for gc, w in zip(grid_cols, widths):
+        gc.w = int(w * scale)
+    for row in table.rows:
+        for cell, w in zip(row.cells, widths):
+            cell.width = int(w * scale)
+    table.autofit = False
+
+
+# Template paragraphs and table whose look generated content copies (found by their text, so a
+# template without them keeps the previous built-in look).
+TEMPLATE_BODY_EXEMPLAR = "Adrenalin eSystems (Adrenalin) is a global"
+TEMPLATE_SUBHEADING_EXEMPLAR = "An AI-first HCM platform built for enterprise complexity"
+TEMPLATE_SCOPE_BODY_EXEMPLAR = "Based on various discussions with"
+TEMPLATE_STYLE_TABLE_HEADER = "Sub Module"  # the template's module table: navy header, white text, grid
+TEMPLATE_HEADING_SIZE_EXEMPLAR = "Objectives:"  # "<Customer>’s Objectives:": size used for every added heading
+TEMPLATE_COMPANY_TABLE_HEADER = "Company Name"  # the template's company/licence box
+TEMPLATE_CONTACT_ROW_LABEL = "Contact Person"
+
+
+def _contrast_text_hex(fill_hex: str) -> str:
+    """White or black text, whichever reads on `fill_hex` (what Word does for "auto" text)."""
+    try:
+        r, g, b_ = (int(fill_hex[i:i + 2], 16) for i in (0, 2, 4))
+    except (TypeError, ValueError):
+        return "FFFFFF"
+    return "FFFFFF" if (0.299 * r + 0.587 * g + 0.114 * b_) < 150 else "000000"
+
+
+def _template_table_style(table_or_doc: Any) -> Dict[str, Any]:
+    """The table look of the proposal template, read from the template itself: header fill, header
+    text colour, cell borders and body font. Cached per document. Falls back to the built-in look
+    when the document has no such template table."""
+    part = getattr(table_or_doc, "part", None)
+    cached = getattr(part, "_proposal_table_style", None)
+    if cached is not None:
+        return cached
+    style: Dict[str, Any] = {
+        "from_template": False,
+        "header_fill": COLOR_PRIMARY_BLUE,
+        "header_text": "FFFFFF",
+        "font": "Calibri",
+        "border_sz": "4",
+        "border_color": COLOR_BORDER,
+    }
+    try:
+        doc = part.document
+        ref = _find_template_table(doc, TEMPLATE_STYLE_TABLE_HEADER)
+        tc = ref._tbl.find(qn("w:tr")).find(qn("w:tc")) if ref is not None else None
+        shd = tc.find(f"{qn('w:tcPr')}/{qn('w:shd')}") if tc is not None else None
+        fill = shd.get(qn("w:fill")) if shd is not None else None
+        if fill and fill.lower() != "auto":
+            style["from_template"] = True
+            style["header_fill"] = fill.upper()
+            color_el = tc.find(f".//{qn('w:r')}/{qn('w:rPr')}/{qn('w:color')}")
+            text_hex = color_el.get(qn("w:val")) if color_el is not None else None
+            style["header_text"] = text_hex.upper() if text_hex and text_hex.lower() != "auto" else _contrast_text_hex(fill)
+            top = tc.find(f"{qn('w:tcPr')}/{qn('w:tcBorders')}/{qn('w:top')}")
+            if top is not None and top.get(qn("w:val")) not in (None, "nil", "none"):
+                style["border_sz"] = top.get(qn("w:sz")) or style["border_sz"]
+                style["border_color"] = top.get(qn("w:color")) or style["border_color"]
+            font = doc.styles["Normal"].font.name
+            if font:
+                style["font"] = font
+    except Exception as exc:  # any unexpected template shape: keep the built-in look
+        logger.debug(f"Template table style not read: {exc}")
+    if part is not None:
+        try:
+            part._proposal_table_style = style
+        except AttributeError:
+            pass
+    return style
+
+
 def _set_table_borders(table, border_color: str = COLOR_BORDER):
-    """Set clean horizontal borders for a commercial table."""
+    """Set the borders of a generated table: the template's full cell grid when the template table
+    style is available, otherwise clean horizontal borders."""
     tblPr = table._tbl.tblPr
     for b in tblPr.findall(qn("w:tblBorders")):
         tblPr.remove(b)
+    st = _template_table_style(table)
+    if st["from_template"]:
+        line = f'w:val="single" w:sz="{st["border_sz"]}" w:space="0" w:color="{st["border_color"]}"'
+        tblPr.append(parse_xml(
+            f'<w:tblBorders {nsdecls("w")}>'
+            + "".join(f"<w:{side} {line}/>" for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
+            + "</w:tblBorders>"
+        ))
+        return
     borders_xml = (
         f'<w:tblBorders {nsdecls("w")}>'
         f'<w:top w:val="single" w:sz="6" w:space="0" w:color="{border_color}"/>'
@@ -910,7 +1026,9 @@ def _add_styled_row(
     is_fcv: bool = False,
     aligns: Optional[List[WD_ALIGN_PARAGRAPH]] = None,
 ):
-    """Add a styled row to a Word table."""
+    """Add a styled row to a Word table, in the template's table look when available."""
+    st = _template_table_style(table)
+    accent = RGBColor.from_string(st["header_fill"]) if st["from_template"] else RGBColor(44, 102, 145)
     row = table.add_row()
     if is_header:
         trPr = row._tr.get_or_add_trPr()
@@ -919,10 +1037,12 @@ def _add_styled_row(
     for idx, text_val in enumerate(texts):
         cell = row.cells[idx]
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        _set_cell_padding(cell, top=140 if (is_header or is_fcv) else 100, bottom=140 if (is_header or is_fcv) else 100)
+        side = None if st["from_template"] else 150  # template tables keep their default side margins
+        _set_cell_padding(cell, top=140 if (is_header or is_fcv) else 100, bottom=140 if (is_header or is_fcv) else 100,
+                          left=side, right=side)
 
         if is_header:
-            _set_cell_background(cell, COLOR_PRIMARY_BLUE)
+            _set_cell_background(cell, st["header_fill"])
         elif is_fcv:
             _set_cell_background(cell, "E8ECBC")  # Light green highlight for FCV row
         elif is_total:
@@ -931,30 +1051,36 @@ def _add_styled_row(
         p = cell.paragraphs[0]
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
-        p.alignment = aligns[idx] if aligns and idx < len(aligns) else WD_ALIGN_PARAGRAPH.LEFT
+        if is_header and st["from_template"]:
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER  # the template centres its table headers
+        else:
+            p.alignment = aligns[idx] if aligns and idx < len(aligns) else WD_ALIGN_PARAGRAPH.LEFT
 
         run = p.add_run(str(text_val))
-        run.font.name = "Calibri"
+        run.font.name = st["font"]
+        # Template tables use one text size for header and body rows.
+        emphasis_size = Pt(9) if st["from_template"] else Pt(9.5)
         if is_header:
             run.font.bold = True
-            run.font.color.rgb = RGBColor(255, 255, 255)
-            run.font.size = Pt(9.5)
+            run.font.color.rgb = RGBColor.from_string(st["header_text"])
+            run.font.size = emphasis_size
         elif is_fcv:
             run.font.bold = True
-            run.font.color.rgb = RGBColor(44, 102, 145) if idx == len(texts) - 1 else RGBColor(44, 102, 145)
+            run.font.color.rgb = accent
             run.font.size = Pt(10.5)
         elif is_total:
             run.font.bold = True
-            run.font.color.rgb = RGBColor(44, 102, 145)
-            run.font.size = Pt(9.5)
+            run.font.color.rgb = accent
+            run.font.size = emphasis_size
         else:
             run.font.size = Pt(9)
-            run.font.color.rgb = RGBColor(56, 56, 92)
+            if not st["from_template"]:  # template body text keeps the template's own text colour
+                run.font.color.rgb = RGBColor(56, 56, 92)
 
 
 def _replace_placeholder_in_paragraph_el(p_el, old_str: str, new_str: str):
     """Replace placeholder occurrences inside any XML <w:p>, preserving run formatting."""
-    if not old_str or not new_str or old_str == new_str:
+    if not old_str or new_str is None or old_str == new_str:
         return
     t_elems = list(p_el.iter(qn("w:t")))
     if not t_elems:
@@ -994,7 +1120,7 @@ def _replace_placeholder_in_paragraph_el(p_el, old_str: str, new_str: str):
 
 def _replace_placeholder_everywhere(doc: docx.document.Document, old_str: str, new_str: str):
     """Replace placeholder across body paragraphs, tables, nested tables, TOC/SDT, textboxes, and headers/footers."""
-    if not old_str or not new_str or old_str == new_str:
+    if not old_str or new_str is None or old_str == new_str:
         return
     roots = [doc.element.body]
     seen_roots = {doc.element.body}
@@ -1013,6 +1139,203 @@ def _replace_placeholder_everywhere(doc: docx.document.Document, old_str: str, n
     for root in roots:
         for p_el in root.iter(qn("w:p")):
             _replace_placeholder_in_paragraph_el(p_el, old_str, new_str)
+
+
+_VISUAL_TAGS = ("w:drawing", "w:pict", "w:object")
+
+
+def _para_text(p_el) -> str:
+    return "".join(t.text or "" for t in p_el.iter(qn("w:t"))).strip()
+
+
+def _para_has_visual(p_el) -> bool:
+    return any(next(p_el.iter(qn(tag)), None) is not None for tag in _VISUAL_TAGS)
+
+
+def _para_is_blank(p_el) -> bool:
+    """An empty spacer paragraph: no text, no picture, no page/section break, no field."""
+    if p_el.tag != qn("w:p") or _para_text(p_el) or _para_has_visual(p_el):
+        return False
+    p_pr = p_el.find(qn("w:pPr"))
+    if p_pr is not None and p_pr.find(qn("w:sectPr")) is not None:
+        return False
+    for br in p_el.iter(qn("w:br")):
+        if br.get(qn("w:type")) in ("page", "column"):
+            return False
+    return next(p_el.iter(qn("w:fldChar")), None) is None and next(p_el.iter(qn("w:instrText")), None) is None
+
+
+def _para_style_id(p_el) -> str:
+    p_pr = p_el.find(qn("w:pPr"))
+    style = p_pr.find(qn("w:pStyle")) if p_pr is not None else None
+    return style.get(qn("w:val")) if style is not None else ""
+
+
+def _heading_style_ids(doc: docx.document.Document) -> set:
+    """Paragraph styles that are headings (they carry an outline level, directly or by inheritance)."""
+    styles = {s.get(qn("w:styleId")): s for s in doc.styles.element.findall(qn("w:style"))}
+
+    def is_heading(style_id: str, depth: int = 0) -> bool:
+        style = styles.get(style_id)
+        if style is None or depth > 10:
+            return False
+        p_pr = style.find(qn("w:pPr"))
+        if p_pr is not None and p_pr.find(qn("w:outlineLvl")) is not None:
+            return True
+        based = style.find(qn("w:basedOn"))
+        return is_heading(based.get(qn("w:val")), depth + 1) if based is not None else False
+
+    return {sid for sid in styles if sid and is_heading(sid)}
+
+
+def _set_keep_next(p_el) -> None:
+    p_pr = p_el.find(qn("w:pPr"))
+    if p_pr is None:
+        p_pr = OxmlElement("w:pPr")
+        p_el.insert(0, p_pr)
+    if p_pr.find(qn("w:keepNext")) is None:
+        keep = OxmlElement("w:keepNext")
+        # keepNext belongs right after pStyle in the pPr sequence.
+        style = p_pr.find(qn("w:pStyle"))
+        if style is not None:
+            style.addnext(keep)
+        else:
+            p_pr.insert(0, keep)
+
+
+def _align_lists_with_headings(doc: docx.document.Document, body_children: list) -> None:
+    """Body lists whose numbers start to the right of the margin are moved so the first-level number
+    starts at the heading's left edge; deeper levels keep their relative steps."""
+    numbering_part = getattr(doc.part, "numbering_part", None)
+    if numbering_part is None:
+        return
+    numbering = numbering_part.element
+    abstract_by_id = {a.get(qn("w:abstractNumId")): a for a in numbering.findall(qn("w:abstractNum"))}
+    level_ind: Dict[tuple, tuple] = {}
+    for num in numbering.findall(qn("w:num")):
+        abstract_ref = num.find(qn("w:abstractNumId"))
+        abstract = abstract_by_id.get(abstract_ref.get(qn("w:val"))) if abstract_ref is not None else None
+        if abstract is None:
+            continue
+        for lvl in abstract.findall(qn("w:lvl")):
+            ind = lvl.find(f"{qn('w:pPr')}/{qn('w:ind')}")
+            if ind is None:
+                continue
+            left = int(ind.get(qn("w:left")) or ind.get(qn("w:start")) or 0)
+            hanging = int(ind.get(qn("w:hanging")) or 0)
+            level_ind[(num.get(qn("w:numId")), lvl.get(qn("w:ilvl")))] = (left, hanging)
+
+    for el in body_children:
+        if el.tag != qn("w:p"):
+            continue
+        num_pr = el.find(f"{qn('w:pPr')}/{qn('w:numPr')}")
+        if num_pr is None:
+            continue
+        num_id_el, ilvl_el = num_pr.find(qn("w:numId")), num_pr.find(qn("w:ilvl"))
+        num_id = num_id_el.get(qn("w:val")) if num_id_el is not None else None
+        ilvl = ilvl_el.get(qn("w:val")) if ilvl_el is not None else "0"
+        top = level_ind.get((num_id, "0"))
+        mine = level_ind.get((num_id, ilvl))
+        if top is None or mine is None:
+            continue
+        shift = top[0] - top[1]  # where the first-level number starts
+        if shift <= 0:
+            continue
+        p_pr = el.find(qn("w:pPr"))
+        ind = p_pr.find(qn("w:ind"))
+        if ind is None:
+            ind = OxmlElement("w:ind")
+            p_pr.append(ind)
+        ind.set(qn("w:left"), str(max(mine[0] - shift, mine[1])))
+        ind.set(qn("w:hanging"), str(mine[1]))
+        for attr in ("w:start", "w:firstLine"):
+            if ind.get(qn(attr)) is not None:
+                del ind.attrib[qn(attr)]
+
+
+def _tidy_document_layout(doc: docx.document.Document) -> None:
+    """Final layout pass, from the document's own structure (no section is named):
+
+    1. Every heading, and every caption directly above a table or picture, is kept on the same page
+       as what follows it (no heading left alone at the bottom of a page).
+    2. Empty spacer paragraphs directly after a heading are removed (no extra blank line).
+    3. Body lists start their numbers at the heading's left edge.
+    Runs after all dynamic content is added, so added pages follow the same rules."""
+    body = doc.element.body
+    heading_ids = _heading_style_ids(doc)
+
+    # 2. Blank spacer lines after headings.
+    children = list(body.iterchildren())
+    for i, el in enumerate(children):
+        if el.tag == qn("w:p") and _para_style_id(el) in heading_ids and _para_text(el):
+            j = i + 1
+            while j < len(children) and _para_is_blank(children[j]):
+                body.remove(children[j])
+                j += 1
+    children = list(body.iterchildren())
+
+    # 1. Keep headings and captions with what follows.
+    for i, el in enumerate(children):
+        if el.tag != qn("w:p") or not _para_text(el):
+            continue
+        if _para_style_id(el) in heading_ids:
+            _set_keep_next(el)
+            continue
+        j = i + 1
+        spacers = []
+        while j < len(children) and _para_is_blank(children[j]):
+            spacers.append(children[j])
+            j += 1
+        if j < len(children):
+            nxt = children[j]
+            if nxt.tag == qn("w:tbl") or (nxt.tag == qn("w:p") and _para_has_visual(nxt) and not _para_text(nxt)):
+                # a short label line (caption) directly above a table / picture
+                if len(_para_text(el)) <= 80:
+                    _set_keep_next(el)
+                    for sp in spacers:
+                        _set_keep_next(sp)
+
+    # 3. Lists aligned with headings.
+    _align_lists_with_headings(doc, children)
+
+
+def _apply_template_font_substitutes(doc: docx.document.Document) -> None:
+    """Use the template's own declared font substitutes.
+
+    The template's font table lists fonts that carry no font data of their own (no panose) but name
+    an alternative (w:altName), e.g. its body style asks for "Inter 18pt 18pt" with altName "Calibri".
+    Word resolves such a font inconsistently (sometimes the altName, sometimes Arial), which changes
+    the layout of the whole PDF. Applying the template's own altName makes the output match the
+    template every time. Fonts with real font data are never changed."""
+    font_part = next((p for p in doc.part.package.iter_parts() if str(p.partname) == "/word/fontTable.xml"), None)
+    if font_part is None:
+        return
+    try:
+        table = parse_xml(font_part.blob) if not hasattr(font_part, "element") else font_part.element
+    except Exception:
+        return
+    substitutes: Dict[str, str] = {}
+    for font in table.findall(qn("w:font")):
+        name = font.get(qn("w:name"))
+        alt = font.find(qn("w:altName"))
+        alt_name = alt.get(qn("w:val")) if alt is not None else None
+        if name and alt_name and alt_name != name and font.find(qn("w:panose1")) is None:
+            substitutes[name] = alt_name
+    if not substitutes:
+        return
+    attrs = [qn("w:ascii"), qn("w:hAnsi"), qn("w:eastAsia"), qn("w:cs")]
+    roots = [doc.styles.element, doc.element.body]
+    for section in doc.sections:
+        for hf in (section.header, section.footer, section.first_page_header, section.first_page_footer,
+                   section.even_page_header, section.even_page_footer):
+            if hf is not None and hf._element is not None and hf._element not in roots:
+                roots.append(hf._element)
+    for root in roots:
+        for r_fonts in root.iter(qn("w:rFonts")):
+            for attr in attrs:
+                value = r_fonts.get(attr)
+                if value in substitutes:
+                    r_fonts.set(attr, substitutes[value])
 
 
 def _grow_text_box_to_fit(doc: docx.document.Document, contains_text: str) -> None:
@@ -1045,6 +1368,147 @@ def _find_exemplar_paragraph(doc: docx.document.Document, startswith_text: str) 
         if p.text.strip().startswith(startswith_text):
             return p
     return None
+
+
+def _template_heading_size(doc: docx.document.Document) -> Optional[Any]:
+    """Text size of the template's own section sub-heading ("<Customer>’s Objectives:"), so every
+    heading the export adds is the same size as the template's headings. None if not found."""
+    for p in doc.paragraphs:
+        if p.text.strip().endswith(TEMPLATE_HEADING_SIZE_EXEMPLAR):
+            for r in p.runs:
+                if r.text.strip() and r.font.size:
+                    return r.font.size
+            return p.style.font.size if p.style is not None else None
+    return None
+
+
+def _set_paragraph_size(p_el: Any, parent: Any, size: Optional[Any]) -> None:
+    if size is None:
+        return
+    for r in docx.text.paragraph.Paragraph(p_el, parent).runs:
+        r.font.size = size
+
+
+def _restyle_table_header(table) -> None:
+    """Give a template table's first row the template's table-header look (fill and text colour)."""
+    st = _template_table_style(table)
+    if not st["from_template"]:
+        return
+    first = table._tbl.find(qn("w:tr"))
+    if first is None:
+        return
+    for tc in first.findall(qn("w:tc")):
+        tc_pr = tc.get_or_add_tcPr()
+        for shd in tc_pr.findall(qn("w:shd")):
+            tc_pr.remove(shd)
+        tc_pr.append(parse_xml(f'<w:shd {nsdecls("w")} w:val="clear" w:color="auto" w:fill="{st["header_fill"]}"/>'))
+        for p_el in tc.findall(qn("w:p")):
+            for r in docx.text.paragraph.Paragraph(p_el, table._parent).runs:
+                r.font.color.rgb = RGBColor.from_string(st["header_text"])
+
+
+def _merge_label_rows(table, lines: List[str]) -> List[str]:
+    """Put "Label: Value" lines into a two-column template box. A line whose label matches a row
+    already in the box (or whose value the box already shows) fills/keeps that row; the others are
+    added as new rows copied from the box's last row, so they look like the template's rows.
+    Returns the lines that are not "Label: Value" (free text), for the caller to keep as text."""
+    trs = table._tbl.findall(qn("w:tr"))
+    if len(trs) < 2:
+        return list(lines)
+    free_text: List[str] = []
+
+    def cell_texts(tr):
+        return ["".join(t.text or "" for t in tc.iter(qn("w:t"))).strip() for tc in tr.findall(qn("w:tc"))]
+
+    prototype = deepcopy(trs[-1])
+    for tc_pr in prototype.iter(qn("w:tcPr")):
+        for vm in tc_pr.findall(qn("w:vMerge")):
+            tc_pr.remove(vm)
+    for line in lines:
+        label, sep, value = line.partition(":")
+        label, value = label.strip(), value.strip()
+        if not sep or not label or not value:
+            free_text.append(line)
+            continue
+        rows = table._tbl.findall(qn("w:tr"))
+        matched = None
+        for tr in rows:
+            texts = cell_texts(tr)
+            if len(texts) < 2:
+                continue
+            row_label = texts[0].lower()
+            if value and texts[1] == value:
+                matched = tr
+                break
+            if row_label and (row_label in label.lower() or label.lower() in row_label):
+                matched = tr
+                break
+        if matched is not None:
+            tcs = matched.findall(qn("w:tc"))
+            if value and not cell_texts(matched)[1]:
+                _set_cell_text_keep_format(tcs[1], value)
+            continue
+        tr = deepcopy(prototype)
+        tcs = tr.findall(qn("w:tc"))
+        if len(tcs) < 2:
+            continue
+        _set_cell_text_keep_format(tcs[0], label)
+        _set_cell_text_keep_format(tcs[1], value)
+        table._tbl.append(tr)
+    return free_text
+
+
+def _fill_grouped_table(table, groups: List[Dict[str, Any]], merged_cols: Tuple[int, ...], detail_col: int) -> None:
+    """Replace a template table's data rows with grouped rows, keeping the template's merged-cell
+    pattern: the template's first data row starts a group, its second row continues it. Each group
+    is {"cells": [...], "details": [...]}: `cells` fill the merged columns, `details` one row each."""
+    trs = table._tbl.findall(qn("w:tr"))
+    if len(trs) < 3 or not groups:
+        return
+    start_proto, cont_proto = deepcopy(trs[1]), deepcopy(trs[2])
+    for tr in trs[1:]:
+        table._tbl.remove(tr)
+    for g in groups:
+        details = g["details"] or [""]
+        for i, detail in enumerate(details):
+            tr = deepcopy(start_proto if i == 0 else cont_proto)
+            tcs = tr.findall(qn("w:tc"))
+            for col, tc in enumerate(tcs):
+                tc_pr = tc.get_or_add_tcPr()
+                for vm in tc_pr.findall(qn("w:vMerge")):
+                    tc_pr.remove(vm)
+                if col in merged_cols:
+                    if len(details) > 1:
+                        vm = OxmlElement("w:vMerge")
+                        if i == 0:
+                            vm.set(qn("w:val"), "restart")
+                        tc_pr.append(vm)
+                    text = g["cells"][merged_cols.index(col)] if i == 0 else ""
+                elif col == detail_col:
+                    text = detail
+                else:
+                    text = ""
+                _set_cell_text_keep_format(tc, text)
+            table._tbl.append(tr)
+
+
+def _list_item_after(p: Any) -> Optional[Any]:
+    """The numbered/bulleted template paragraph directly after `p` (None if the next one is not a
+    list item). New lines under that heading copy it, so they join the template's own list."""
+    nxt = p._p.getnext() if p is not None else None
+    if nxt is not None and nxt.tag == qn("w:p") and nxt.find(f"{qn('w:pPr')}/{qn('w:numPr')}") is not None:
+        return docx.text.paragraph.Paragraph(nxt, p._parent)
+    return None
+
+
+def _emphasise_paragraph(p_el: Any, parent: Any, bold: bool, color_rgb: Optional[RGBColor] = None) -> None:
+    """Make every run of a cloned paragraph bold (and coloured) even if the exemplar run had no rPr."""
+    para = docx.text.paragraph.Paragraph(p_el, parent)
+    for r in para.runs:
+        if bold:
+            r.font.bold = True
+        if color_rgb is not None:
+            r.font.color.rgb = color_rgb
 
 
 def _clone_paragraph_after(anchor_el, exemplar, text: str):
@@ -1174,8 +1638,11 @@ def _populate_proposal_content_sections(
     # New text copies the template's own formatting: body text looks like the template's body
     # paragraphs, sub-headings like the template's purple sub-headings. Each line of user text is its
     # own paragraph, so justified template text is never stretched across manual line breaks.
-    body_exemplar = _find_exemplar_paragraph(doc, "Adrenalin eSystems (Adrenalin) is a global")
-    heading_exemplar = _find_exemplar_paragraph(doc, "An AI-first HCM platform built for enterprise complexity")
+    body_exemplar = _find_exemplar_paragraph(doc, TEMPLATE_BODY_EXEMPLAR)
+    heading_exemplar = _find_exemplar_paragraph(doc, TEMPLATE_SUBHEADING_EXEMPLAR)
+    # Scope of Work body text is indented in the template; new scope text copies that paragraph.
+    scope_exemplar = _find_exemplar_paragraph(doc, TEMPLATE_SCOPE_BODY_EXEMPLAR) or body_exemplar
+    heading_size = _template_heading_size(doc)
 
     def _legacy_insert(target_p: Any, text: str, bold: bool, space_before: int, space_after: int,
                        font_size: float, color_rgb: Optional[RGBColor]) -> Any:
@@ -1200,9 +1667,10 @@ def _populate_proposal_content_sections(
         space_after: int = 3,
         font_size: float = 9.5,
         color_rgb: Optional[RGBColor] = None,
+        exemplar: Optional[Any] = None,
     ) -> Any:
         is_heading = bold and font_size >= 10.0
-        exemplar = heading_exemplar if is_heading else body_exemplar
+        exemplar = exemplar or (heading_exemplar if is_heading else body_exemplar)
         if exemplar is None:  # template without the exemplar paragraphs: previous behaviour
             return _legacy_insert(target_p, text, bold, space_before, space_after, font_size, color_rgb)
         anchor = target_p._element
@@ -1210,9 +1678,9 @@ def _populate_proposal_content_sections(
         for line in lines:
             anchor = _clone_paragraph_after(anchor, exemplar, line)
             if bold and not is_heading:
-                for rpr in anchor.iter(qn("w:rPr")):
-                    if rpr.find(qn("w:b")) is None:
-                        rpr.append(OxmlElement("w:b"))
+                _emphasise_paragraph(anchor, target_p._parent, bold=True)
+            elif is_heading and exemplar is heading_exemplar:
+                _set_paragraph_size(anchor, target_p._parent, heading_size)
         return docx.text.paragraph.Paragraph(anchor, target_p._parent)
 
     def find_p(startswith_text: str) -> Optional[Any]:
@@ -1256,20 +1724,24 @@ def _populate_proposal_content_sections(
         if isinstance(sow_c, dict):
             lic = sow_c.get("license")
             if lic:
+                # The licence scope goes into the template's company/licence box under this heading.
+                company_box = _find_template_table(doc, TEMPLATE_COMPANY_TABLE_HEADER)
+                remaining = _merge_label_rows(company_box, _text_lines(lic)) if company_box is not None else [lic]
                 p_lic = find_p("License Scope considered in this proposal:")
-                if p_lic:
-                    insert_after(p_lic, lic, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
+                if p_lic and remaining:
+                    insert_after(p_lic, "\n".join(remaining), font_size=9.5, color_rgb=RGBColor(56, 56, 92),
+                                 exemplar=scope_exemplar)
 
             plan = sow_c.get("implementation_plan")
             p_plan = find_p("Implementation Scope considered in this proposal")
             if p_plan:
                 curr_p = p_plan
                 if plan:
-                    curr_p = insert_after(curr_p, plan, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
+                    curr_p = insert_after(curr_p, plan, font_size=9.5, color_rgb=RGBColor(56, 56, 92), exemplar=scope_exemplar)
                 appr = sow_c.get("implementation_approach")
                 if appr:
                     curr_p = insert_after(curr_p, "Implementation Approach & Governance:", bold=True, font_size=10.0, color_rgb=RGBColor(44, 102, 145))
-                    curr_p = insert_after(curr_p, appr, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
+                    curr_p = insert_after(curr_p, appr, font_size=9.5, color_rgb=RGBColor(56, 56, 92), exemplar=scope_exemplar)
 
             # In Scope Table (Table 3) and Out of Scope Table (Table 4): rows cloned from the template
             # row so the ID column stays narrow and the text sits in the wide (merged) column.
@@ -1283,9 +1755,12 @@ def _populate_proposal_content_sections(
                             scope_table, [[str(idx), line] for idx, line in enumerate(lines, 1)]
                         )
         elif isinstance(sow_c, str) and sow_c.strip():
+            company_box = _find_template_table(doc, TEMPLATE_COMPANY_TABLE_HEADER)
+            remaining = _merge_label_rows(company_box, _text_lines(sow_c)) if company_box is not None else [sow_c.strip()]
             p_lic = find_p("License Scope considered in this proposal:")
-            if p_lic:
-                insert_after(p_lic, sow_c.strip(), font_size=9.5, color_rgb=RGBColor(56, 56, 92))
+            if p_lic and remaining:
+                insert_after(p_lic, "\n".join(remaining), font_size=9.5, color_rgb=RGBColor(56, 56, 92),
+                             exemplar=scope_exemplar)
 
     # 3. Customization & Integration (Tables 5 and 6)
     ci_c = sections.get("customization_integration")
@@ -1323,7 +1798,8 @@ def _populate_proposal_content_sections(
         if comm_tc:
             p_comm_tc = find_p("T&C for above Commercials:")
             if p_comm_tc:
-                insert_after(p_comm_tc, comm_tc, font_size=9.5, color_rgb=RGBColor(56, 56, 92))
+                insert_after(p_comm_tc, comm_tc, font_size=9.5, color_rgb=RGBColor(56, 56, 92),
+                             exemplar=_list_item_after(p_comm_tc))
 
         # Change Request Rates (Table 7): one entered rate per role, shown in the Onsite column. The
         # template's Offsite column has no entered value, so it shows "—" (no rate is derived).
@@ -1338,7 +1814,7 @@ def _populate_proposal_content_sections(
                         t_el.text = t_el.text.replace("(MYR)", f"({cr_curr})")
             _fill_table_from_template_row(t7, [
                 [cr.get("role") or "Consultant",
-                 f"{format_money(float(cr.get('rate_per_day') or 0.0), cr.get('currency') or rep_curr)} / Day",
+                 f"{format_rate(float(cr.get('rate_per_day') or 0.0), cr.get('currency') or rep_curr)} / Day",
                  "—"]
                 for cr in cr_rates
             ])
@@ -1353,10 +1829,7 @@ def _populate_proposal_content_sections(
                 tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
                 _set_table_borders(tbl)
                 curr_p._element.addnext(tbl._element)
-                col_widths = [3.5, 1.5, 2.0]
-                for i, w in enumerate(col_widths):
-                    for cell in tbl.columns[i].cells:
-                        cell.width = Inches(w)
+                _set_table_column_widths(tbl, [3.5, 1.5, 2.0])
                 _add_styled_row(
                     tbl,
                     ["Implementation Milestone / Deliverable", "Fee %", f"Amount ({rep_curr})"],
@@ -1444,6 +1917,70 @@ def _populate_proposal_content_sections(
                 )
 
 
+def _proposal_contact_lines(proposal_id: int, db: Session) -> List[str]:
+    """The proposal's primary contact (else its first contact) as "Name – Role" / "email | phone"."""
+    from app.models.proposals import ProposalContact
+
+    contacts = (
+        db.query(ProposalContact)
+        .filter(ProposalContact.proposal_id == proposal_id)
+        .order_by(ProposalContact.is_primary.desc(), ProposalContact.id)
+        .limit(1)
+        .all()
+    )
+    lines: List[str] = []
+    for ct in contacts:
+        lines.append(" – ".join(x for x in (ct.name, ct.role_title) if x))
+        reach = " | ".join(x for x in (ct.email, ct.phone) if x)
+        if reach:
+            lines.append(reach)
+    return lines
+
+
+def _proposal_module_groups(data: Dict[str, Any], db: Session) -> List[Dict[str, Any]]:
+    """Proposed modules from the priced line items: product family (Talent Bundle), product (Module)
+    and the features each pack or feature line covers (Sub Module), with the line's licensed volume."""
+    from app.models.catalogue import Feature, PackItem
+
+    groups: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for cg in data.get("countries_grouped") or []:
+        for prod in cg.get("products") or []:
+            for item in prod.get("line_items") or []:
+                if item.get("pack_version_id"):
+                    features = (
+                        db.query(Feature)
+                        .join(PackItem, PackItem.feature_id == Feature.id)
+                        .filter(PackItem.pack_version_id == item["pack_version_id"])
+                        .order_by(Feature.id)
+                        .all()
+                    )
+                elif item.get("feature_id"):
+                    f = db.get(Feature, item["feature_id"])
+                    features = [f] if f else []
+                else:
+                    features = []
+                for f in features:
+                    product = f.product
+                    family = product.product_family if product else None
+                    key = (family.name if family else "", product.name if product else "")
+                    g = groups.setdefault(key, {"cells": [key[0], key[1], ""], "details": [], "volumes": []})
+                    if f.name not in g["details"]:
+                        g["details"].append(f.name)
+                qty = float(item.get("average_monthly_volume") or 0)
+                if features and qty > 0:
+                    product = features[0].product
+                    family = product.product_family if product else None
+                    g = groups[(family.name if family else "", product.name if product else "")]
+                    vol = f"{qty:,.0f} {item.get('uom_name') or ''}".strip()
+                    if vol not in g["volumes"]:
+                        g["volumes"].append(vol)
+    result = []
+    for g in groups.values():
+        g["cells"][2] = "\n".join(g.pop("volumes"))
+        result.append(g)
+    return result
+
+
 def generate_proposal_docx(
     proposal_id: int,
     db: Session,
@@ -1456,6 +1993,9 @@ def generate_proposal_docx(
 
     customer_name = data["customer_name"]
 
+    # 0. Fonts exactly as the template declares them (stable layout in Word and in the PDF).
+    _apply_template_font_substitutes(doc)
+
     # 1. Personalize customer placeholder throughout paragraphs, tables, nested tables, and headers/footers
     if customer_name and customer_name.strip():
         # "XXX’S Objectives" in the template is a possessive: "<Customer>’s", not "<Customer>’S".
@@ -1465,10 +2005,10 @@ def generate_proposal_docx(
         _replace_placeholder_everywhere(doc, "<Company_Name>", customer_name.strip())
         _grow_text_box_to_fit(doc, "Submitted to ")
 
-    # Footer of every page shows "Document Title": use the proposal reference (the footer box is
-    # narrow) and keep the document's Title property in step with it.
+    # The footer's "Document Title" placeholder is left empty (no reference line in the page footer);
+    # the proposal reference stays in the document's Title property.
     doc_title = f"Proposal {data['proposal_code']}"
-    _replace_placeholder_everywhere(doc, "Document Title", doc_title)
+    _replace_placeholder_everywhere(doc, "Document Title", "")
     doc.core_properties.title = f"{doc_title} – {customer_name}" if customer_name else doc_title
 
     # 2. Populate Proposal Summary Table (Table 1) if present
@@ -1485,6 +2025,27 @@ def generate_proposal_docx(
             elif "Number of Active Employee Record Licenses" in label:
                 row.cells[1].text = f"{data['total_headcount']:,}" if data["total_headcount"] > 0 else "Per Schedule"
 
+    # 2b. Company/licence box: template header colour, and the proposal's contacts in its contact row.
+    company_box = _find_template_table(doc, TEMPLATE_COMPANY_TABLE_HEADER)
+    if company_box is not None:
+        _restyle_table_header(company_box)
+        contact_lines = _proposal_contact_lines(proposal_id, db)
+        if contact_lines:
+            for tr in company_box._tbl.findall(qn("w:tr")):
+                tcs = tr.findall(qn("w:tc"))
+                label = "".join(t.text or "" for t in tcs[0].iter(qn("w:t"))) if tcs else ""
+                if len(tcs) > 1 and TEMPLATE_CONTACT_ROW_LABEL.lower() in label.lower():
+                    _set_cell_text_keep_format(tcs[1], "\n".join(contact_lines))
+                    break
+
+    # 2c. Proposed Modules table: the proposal's product families, products and their features.
+    module_table = _find_template_table(doc, TEMPLATE_STYLE_TABLE_HEADER)
+    if module_table is not None:
+        module_groups = _proposal_module_groups(data, db)
+        if module_groups:
+            # Columns: Talent Bundle | Module | Sub Module | Professional Users | Self Service Users
+            _fill_grouped_table(module_table, module_groups, merged_cols=(0, 1, 3), detail_col=2)
+
     # 3. Locate Commercials insertion point (just before 'T&C for above Commercials')
     target_p = None
     for p in doc.paragraphs:
@@ -1494,6 +2055,11 @@ def generate_proposal_docx(
     if not target_p:
         target_p = doc.paragraphs[-1]
 
+    # Commercial headings and text copy the template's own sub-heading and body paragraphs.
+    body_exemplar = _find_exemplar_paragraph(doc, TEMPLATE_BODY_EXEMPLAR)
+    heading_exemplar = _find_exemplar_paragraph(doc, TEMPLATE_SUBHEADING_EXEMPLAR)
+    heading_size = _template_heading_size(doc)
+
     def insert_p(
         text: str = "",
         bold: bool = False,
@@ -1502,6 +2068,16 @@ def generate_proposal_docx(
         font_size: float = 9.5,
         color_rgb: Optional[RGBColor] = None,
     ) -> Any:
+        is_heading = bold and font_size >= 10.0
+        exemplar = heading_exemplar if is_heading else body_exemplar
+        anchor = target_p._element.getprevious()
+        if text and exemplar is not None and anchor is not None:
+            new_el = _clone_paragraph_after(anchor, exemplar, text)
+            if not is_heading and bold:  # an emphasised note keeps its emphasis
+                _emphasise_paragraph(new_el, target_p._parent, bold=True, color_rgb=color_rgb)
+            elif is_heading:
+                _set_paragraph_size(new_el, target_p._parent, heading_size)
+            return docx.text.paragraph.Paragraph(new_el, target_p._parent)
         p = target_p.insert_paragraph_before("")
         p.paragraph_format.space_before = Pt(space_before)
         p.paragraph_format.space_after = Pt(space_after)
@@ -1519,9 +2095,7 @@ def generate_proposal_docx(
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
         _set_table_borders(tbl)
         target_p._element.addprevious(tbl._element)
-        for i, width in enumerate(col_widths):
-            for cell in tbl.columns[i].cells:
-                cell.width = Inches(width)
+        _set_table_column_widths(tbl, col_widths)
         return tbl
 
     rep_curr = data["reporting_currency"]
@@ -1534,11 +2108,6 @@ def generate_proposal_docx(
     insert_p(
         "Commercial Proposal Overview & Contract Parameters",
         bold=True, space_before=6, space_after=4, font_size=12.5, color_rgb=RGBColor(44, 102, 145),
-    )
-    insert_p(
-        f"Commercial summary prepared for {customer_name} (Ref: {data['proposal_code']}). All prices are retrieved "
-        f"from approved calculation snapshot #{data['snapshot_id']}.",
-        space_after=6, font_size=9.0, color_rgb=RGBColor(86, 86, 116),
     )
 
     info_tbl = insert_table(cols=4, col_widths=[1.6, 2.0, 1.6, 2.0])
@@ -1586,7 +2155,7 @@ def generate_proposal_docx(
                     WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT,
                     WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT
                 ]
-                tbl_a = insert_table(cols=7, col_widths=[2.0, 0.9, 0.8, 1.0, 1.0, 1.0, 1.1])
+                tbl_a = insert_table(cols=7, col_widths=[1.02, 0.77, 0.82, 0.86, 0.66, 0.97, 1.18])
                 _add_styled_row(
                     tbl_a,
                     ["Package / Feature", "UOM", "Employees", "Annual Platform", "Sub Rate/Mo", "Platform (Term)", "Subscription (Term)"],
@@ -1600,7 +2169,7 @@ def generate_proposal_docx(
                             item.get("uom_name") or "Users",
                             f"{float(item.get('average_monthly_volume') or 0):,.0f}",
                             format_money(item.get("platform_fee"), n_curr),
-                            format_money(item.get("rate_per_unit"), n_curr),
+                            format_rate(item.get("rate_per_unit"), n_curr),
                             format_money(item.get("contract_platform_fee"), n_curr),
                             format_money(item.get("contract_consumption_fee"), n_curr),
                         ],
@@ -1626,7 +2195,7 @@ def generate_proposal_docx(
                     WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
                     WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT
                 ]
-                tbl_b = insert_table(cols=7, col_widths=[2.0, 0.8, 1.0, 1.1, 0.7, 1.0, 1.2])
+                tbl_b = insert_table(cols=7, col_widths=[1.1, 0.5, 0.9, 1.0, 0.7, 0.95, 1.1])
                 _add_styled_row(
                     tbl_b,
                     ["License Module", "Qty", "License Rate", "Total License Fee", "AMC %", "Annual AMC", f"Total AMC ({term_m} Mo)"],
@@ -1644,7 +2213,7 @@ def generate_proposal_docx(
                         [
                             item.get("target_name") or "License",
                             f"{qty:,.0f}",
-                            format_money(rate, n_curr),
+                            format_rate(rate, n_curr),
                             format_money(lic_fee, n_curr),
                             f"{amc_pct:g}%",
                             format_money(ann_amc, n_curr),
@@ -1669,7 +2238,7 @@ def generate_proposal_docx(
                     WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT,
                     WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT
                 ]
-                tbl_c = insert_table(cols=6, col_widths=[2.3, 1.0, 1.0, 1.0, 0.9, 1.4])
+                tbl_c = insert_table(cols=6, col_widths=[1.6, 0.9, 0.8, 0.95, 0.8, 1.3])
                 _add_styled_row(
                     tbl_c,
                     ["Subscription Scope", "UOM", "Employees", "PEPM Rate", "Duration", f"Total PEPM ({term_m} Mo)"],
@@ -1682,7 +2251,7 @@ def generate_proposal_docx(
                             item.get("target_name") or "PEPM Module",
                             item.get("uom_name") or "Employees",
                             f"{float(item.get('average_monthly_volume') or 0):,.0f}",
-                            format_money(item.get("rate_per_unit"), n_curr),
+                            format_rate(item.get("rate_per_unit"), n_curr),
                             f"{term_m} Months",
                             format_money(item.get("contract_consumption_fee"), n_curr),
                         ],
@@ -1716,7 +2285,7 @@ def generate_proposal_docx(
                 [
                     srv.get("role_name") or "Implementation Consultant",
                     f"{float(srv.get('man_days') or 0):g} Days",
-                    f"{format_money(hourly_rate, curr)}/hr ({format_money(day_rate, curr)}/day)",
+                    f"{format_rate(hourly_rate, curr)}/hr ({format_rate(day_rate, curr)}/day)",
                     format_money(srv.get("service_line_total"), curr),
                 ],
                 aligns=srv_aligns,
@@ -1884,7 +2453,7 @@ def generate_proposal_docx(
     if data["total_discounts_reporting"] > 0:
         _add_styled_row(sum_tbl, ["Less: Applicable Commercial Discounts", "Authorized Discount", "Shown Separately", f"−{format_money(data['total_discounts_reporting'], rep_curr)}"], aligns=sum_aligns)
     fx_adj = data.get("fx_rounding_adjustment") or 0.0
-    if abs(fx_adj) >= 0.01:
+    if round(abs(fx_adj), MONEY_DECIMALS) > 0:
         adj_str = f"−{format_money(abs(fx_adj), rep_curr)}" if fx_adj < 0 else f"+{format_money(fx_adj, rep_curr)}"
         _add_styled_row(sum_tbl, ["FX Conversion Rounding Adjustment*", "Component FX Rounding", "—", adj_str], aligns=sum_aligns)
 
@@ -1894,7 +2463,7 @@ def generate_proposal_docx(
         is_fcv=True, aligns=sum_aligns,
     )
 
-    if abs(fx_adj) >= 0.01:
+    if round(abs(fx_adj), MONEY_DECIMALS) > 0:
         insert_p(
             "* FX Rounding Adjustment reconciles independently rounded gross/discount display lines with the authoritative Contract FCV calculated from consolidated net FX conversion.",
             space_before=3, space_after=3, font_size=8.5, color_rgb=RGBColor(86, 86, 116),
@@ -1906,7 +2475,7 @@ def generate_proposal_docx(
         insert_p("Consolidated Currency Conversion Note:", bold=True, space_before=3, space_after=2, font_size=9.5, color_rgb=RGBColor(44, 102, 145))
         for cg in data["countries_grouped"]:
             n_curr = cg["native_currency"]
-            fx_note = f" → {format_money(cg['contract_reporting_total'], rep_curr)} {rep_curr} (@ FX {cg['fx_multiplier']:.4f})" if n_curr != rep_curr else ""
+            fx_note = f" → {format_money(cg['contract_reporting_total'], rep_curr)} {rep_curr} (@ FX {_format_fx_rate(cg['fx_multiplier'])})" if n_curr != rep_curr else ""
             insert_p(
                 f"• {cg['country_name']}: {format_money(cg['contract_native_total'], n_curr)} {n_curr}{fx_note}",
                 space_before=1, space_after=1, font_size=9.0, color_rgb=RGBColor(86, 86, 116),
@@ -1920,6 +2489,9 @@ def generate_proposal_docx(
 
     # Populate Proposal Content narrative, structured tables, and attachments
     _populate_proposal_content_sections(doc=doc, data=data, proposal_id=proposal_id, db=db)
+
+    # Last: page-flow rules for the finished document (template and dynamic content alike).
+    _tidy_document_layout(doc)
 
     output_stream = io.BytesIO()
     doc.save(output_stream)
@@ -1960,6 +2532,13 @@ def generate_proposal_pdf(
 
     data = _preloaded_data or extract_proposal_export_data(proposal_id=proposal_id, db=db)
 
+    # Header bars use the proposal template's table header colour (built-in blue without a template).
+    try:
+        accent_hex = _template_table_style(docx.Document(get_template_path()))["header_fill"]
+    except Exception:
+        accent_hex = COLOR_PRIMARY_BLUE
+    accent = tuple(int(accent_hex[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+
     pdf_doc = fitz.open()
     page_w = 595.276
     page_h = 841.890
@@ -1972,7 +2551,7 @@ def generate_proposal_pdf(
 
     # Page 1 Header Bar
     header_rect = fitz.Rect(left, top, left + width, top + 60.0)
-    page.draw_rect(header_rect, color=(0.173, 0.400, 0.569), fill=(0.173, 0.400, 0.569))
+    page.draw_rect(header_rect, color=accent, fill=accent)
     page.insert_text(fitz.Point(left + 15, top + 25), "ADRENALIN COMMERCIAL PROPOSAL", fontsize=15, color=(1, 1, 1))
     page.insert_text(
         fitz.Point(left + 15, top + 45),
@@ -1985,8 +2564,8 @@ def generate_proposal_pdf(
     # Overview Box
     overview_rect = fitz.Rect(left, y, left + width, y + 76.0)
     page.draw_rect(overview_rect, color=(0.835, 0.835, 0.867), fill=(0.965, 0.976, 0.988))
-    page.insert_text(fitz.Point(left + 12, y + 19), f"Customer: {data['customer_name']}", fontsize=10, color=(0.173, 0.400, 0.569))
-    page.insert_text(fitz.Point(left + 290, y + 19), f"Currency: {data['reporting_currency']}", fontsize=10, color=(0.173, 0.400, 0.569))
+    page.insert_text(fitz.Point(left + 12, y + 19), f"Customer: {data['customer_name']}", fontsize=10, color=accent)
+    page.insert_text(fitz.Point(left + 290, y + 19), f"Currency: {data['reporting_currency']}", fontsize=10, color=accent)
     page.insert_text(fitz.Point(left + 12, y + 39), f"Countries: {', '.join(data['countries'])}", fontsize=9, color=(0.337, 0.337, 0.455))
     page.insert_text(fitz.Point(left + 290, y + 39), f"Duration: {data['contract_duration_display']}", fontsize=9, color=(0.337, 0.337, 0.455))
     page.insert_text(fitz.Point(left + 12, y + 59), f"Tier: {data['customer_tier']}  |  Headcount: {data['total_headcount']:,}", fontsize=9, color=(0.337, 0.337, 0.455))
@@ -1998,7 +2577,7 @@ def generate_proposal_pdf(
         nonlocal page, y
         page = pdf_doc.new_page(width=page_w, height=page_h)
         cont_rect = fitz.Rect(left, top, left + width, top + 24.0)
-        page.draw_rect(cont_rect, color=(0.173, 0.400, 0.569), fill=(0.173, 0.400, 0.569))
+        page.draw_rect(cont_rect, color=accent, fill=accent)
         page.insert_text(
             fitz.Point(left + 10, top + 16),
             f"ADRENALIN COMMERCIAL PROPOSAL (CONTINUED)  |  Ref: {data['proposal_code']}  |  Snapshot #{data['snapshot_id']}",
@@ -2026,7 +2605,7 @@ def generate_proposal_pdf(
     calc_details = data.get("calculation_details") or []
     if calc_details:
         ensure_space(80.0)
-        page.insert_text(fitz.Point(left, y), "COMMERCIAL CALCULATION DETAILS", fontsize=11.5, color=(0.173, 0.400, 0.569))
+        page.insert_text(fitz.Point(left, y), "COMMERCIAL CALCULATION DETAILS", fontsize=11.5, color=accent)
         y += 13.0
         page.insert_text(
             fitz.Point(left, y),
@@ -2044,7 +2623,7 @@ def generate_proposal_pdf(
         def draw_calc_table_header():
             nonlocal y
             hdr_rect = fitz.Rect(left, y, left + width, y + 20.0)
-            page.draw_rect(hdr_rect, color=(0.173, 0.400, 0.569), fill=(0.173, 0.400, 0.569))
+            page.draw_rect(hdr_rect, color=accent, fill=accent)
             page.insert_text(fitz.Point(c_step_x, y + 13.5), "Calculation Step", fontsize=8.5, color=(1, 1, 1))
             page.insert_text(fitz.Point(c_form_x, y + 13.5), "Formula & Snapshot Inputs", fontsize=8.5, color=(1, 1, 1))
             insert_right(c_amt_rx, y + 13.5, "Calculated Amount", fontsize=8.5, color=(1, 1, 1))
@@ -2072,7 +2651,7 @@ def generate_proposal_pdf(
             page.insert_text(
                 fitz.Point(left + 6, y + 12),
                 f"{detail['product_name']} - {detail['pricing_model']} ({c_label})",
-                fontsize=9.0, color=(0.173, 0.400, 0.569),
+                fontsize=9.0, color=accent,
             )
             page.insert_text(fitz.Point(left + 6, y + 23), meta_line, fontsize=7.5, color=(0.337, 0.337, 0.455))
             y += 28.0
@@ -2089,7 +2668,7 @@ def generate_proposal_pdf(
                     page.insert_text(
                         fitz.Point(left, y - 2),
                         f"{detail['product_name']} ({c_label}) - continued",
-                        fontsize=8.5, color=(0.173, 0.400, 0.569),
+                        fontsize=8.5, color=accent,
                     )
                     y += 4.0
                     draw_calc_table_header()
@@ -2100,8 +2679,8 @@ def generate_proposal_pdf(
                 row_rect = fitz.Rect(left, y, left + width, y + row_h)
                 page.draw_rect(row_rect, color=row_border, fill=row_fill)
 
-                lbl_color = (0.173, 0.400, 0.569) if is_final else (0.220, 0.220, 0.361)
-                amt_color = (0.173, 0.400, 0.569) if is_final else (0.220, 0.220, 0.361)
+                lbl_color = accent if is_final else (0.220, 0.220, 0.361)
+                amt_color = accent if is_final else (0.220, 0.220, 0.361)
 
                 for li, l_txt in enumerate(lbl_lines):
                     page.insert_text(fitz.Point(c_step_x, y + 12.0 + li * 10.5), l_txt, fontsize=8.0, color=lbl_color)
@@ -2141,7 +2720,7 @@ def generate_proposal_pdf(
     def draw_summary_header():
         nonlocal y
         tbl_header = fitz.Rect(left, y, left + width, y + 22.0)
-        page.draw_rect(tbl_header, color=(0.173, 0.400, 0.569), fill=(0.173, 0.400, 0.569))
+        page.draw_rect(tbl_header, color=accent, fill=accent)
         page.insert_text(fitz.Point(x_comp, y + 15), "Commercial Component", fontsize=9, color=(1, 1, 1))
         page.insert_text(fitz.Point(x_basis, y + 15), "Billing Basis", fontsize=9, color=(1, 1, 1))
         insert_right(r_yr1, y + 15, "First Year", fontsize=9, color=(1, 1, 1))
@@ -2149,7 +2728,7 @@ def generate_proposal_pdf(
         y += 22.0
 
     ensure_space(64.0)
-    page.insert_text(fitz.Point(left, y), "FINAL COMMERCIAL SUMMARY", fontsize=11.5, color=(0.173, 0.400, 0.569))
+    page.insert_text(fitz.Point(left, y), "FINAL COMMERCIAL SUMMARY", fontsize=11.5, color=accent)
     y += 12.0
     draw_summary_header()
 
@@ -2170,10 +2749,10 @@ def generate_proposal_pdf(
         draw_summary_header()
     total_rect = fitz.Rect(left, y, left + width, y + 26.0)
     page.draw_rect(total_rect, color=(0.776, 0.812, 0.345), fill=(0.910, 0.925, 0.737))
-    page.insert_text(fitz.Point(x_comp, y + 17), f"FINAL CONTRACT VALUE (FCV) - {rep_curr}", fontsize=9.5, color=(0.173, 0.400, 0.569))
+    page.insert_text(fitz.Point(x_comp, y + 17), f"FINAL CONTRACT VALUE (FCV) - {rep_curr}", fontsize=9.5, color=accent)
     page.insert_text(fitz.Point(x_basis, y + 17), f"{data['contract_term_months']} Months", fontsize=9, color=(0.337, 0.337, 0.455))
-    insert_right(r_yr1, y + 17, format_money_pdf(data["annual_fcv"], rep_curr), fontsize=9.5, color=(0.173, 0.400, 0.569))
-    insert_right(r_fcv, y + 17, format_money_pdf(data["fcv"], rep_curr), fontsize=10, color=(0.173, 0.400, 0.569))
+    insert_right(r_yr1, y + 17, format_money_pdf(data["annual_fcv"], rep_curr), fontsize=9.5, color=accent)
+    insert_right(r_fcv, y + 17, format_money_pdf(data["fcv"], rep_curr), fontsize=10, color=accent)
     y += 26.0
 
     if abs(fx_adj) >= 0.01:
@@ -2191,12 +2770,12 @@ def generate_proposal_pdf(
     # Multi-Country Breakdown
     if len(data["countries_grouped"]) > 1:
         ensure_space(28.0)
-        page.insert_text(fitz.Point(left, y), "MULTI-COUNTRY REGIONAL BREAKDOWN", fontsize=10, color=(0.173, 0.400, 0.569))
+        page.insert_text(fitz.Point(left, y), "MULTI-COUNTRY REGIONAL BREAKDOWN", fontsize=10, color=accent)
         y += 14.0
         for cg in data["countries_grouped"]:
             ensure_space(15.0)
             n_curr = cg["native_currency"]
-            fx_str = f"  |  Converted: {format_money_pdf(cg['contract_reporting_total'], rep_curr)} (@ FX {cg['fx_multiplier']:.4f})" if n_curr != rep_curr else ""
+            fx_str = f"  |  Converted: {format_money_pdf(cg['contract_reporting_total'], rep_curr)} (@ FX {_format_fx_rate(cg['fx_multiplier'])})" if n_curr != rep_curr else ""
             page.insert_text(
                 fitz.Point(left + 10, y),
                 f"- {cg['country_name']} ({n_curr}): {format_money_pdf(cg['contract_native_total'], n_curr)}{fx_str}",
@@ -2208,7 +2787,7 @@ def generate_proposal_pdf(
     # Line items breakdown summary on PDF
     if data["all_line_items"] or data["all_service_lines"]:
         ensure_space(28.0)
-        page.insert_text(fitz.Point(left, y), "ITEMIZED COMMERCIAL SCHEDULE", fontsize=10.5, color=(0.173, 0.400, 0.569))
+        page.insert_text(fitz.Point(left, y), "ITEMIZED COMMERCIAL SCHEDULE", fontsize=10.5, color=accent)
         y += 14.0
         for p in data["products_commercials"]:
             n_curr = p["native_currency"]
@@ -2229,7 +2808,7 @@ def generate_proposal_pdf(
 
     # Contractual Footer Sections Notice
     ensure_space(54.0)
-    page.insert_text(fitz.Point(left, y), "T&C for above Commercials, Payment Terms & Terms of Proposal", fontsize=9.5, color=(0.173, 0.400, 0.569))
+    page.insert_text(fitz.Point(left, y), "T&C for above Commercials, Payment Terms & Terms of Proposal", fontsize=9.5, color=accent)
     y += 13.0
     notes = [
         "1. The above commercials are strictly exclusive of Government Taxes / VAT / GST.",

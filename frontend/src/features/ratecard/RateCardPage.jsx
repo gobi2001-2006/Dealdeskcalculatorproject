@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Loader2, AlertCircle, Database, RefreshCw, ShieldAlert } from 'lucide-react'
 import { CatalogueTopNav } from '../catalogue/CatalogueTopNav'
-import { SummaryStrip } from '../catalogue/SummaryStrip'
 import { RateCardProductsSidebar } from './RateCardProductsSidebar'
 import { RateCardCenterEditor } from './RateCardCenterEditor'
 import { RateCardMasterPanels } from './RateCardMasterPanels'
@@ -2441,14 +2440,6 @@ export function RateCardPage() {
       {/* 1. Dark Navy Top Navigation */}
       <div className="shrink-0">
         <CatalogueTopNav activeSection="rate-cards" />
-      </div>
-
-      {/* 2. White Commercial Master Summary Strip */}
-      <div className="shrink-0">
-        <SummaryStrip
-          productLinesCount={families.length}
-          totalProductsCount={products.length}
-        />
       </div>
 
       {/* 3. Live Database Status Strip */}

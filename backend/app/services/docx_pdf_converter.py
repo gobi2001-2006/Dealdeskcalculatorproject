@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -30,20 +31,33 @@ _WINDOWS_SOFFICE = (
     r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
 )
 
-# Word COM: open read-only, export as PDF (17 = wdFormatPDF), always quit Word.
+# Word COM: open read-only with every prompt switched off, export as PDF (17 = wdFormatPDF), always
+# quit Word. The PID of the Word process this script started is written to DD_PID_OUT first, so a
+# conversion that hangs can be stopped without touching any other Word window.
 _WORD_SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
+$before = @(Get-Process WINWORD -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
 $word = New-Object -ComObject Word.Application
+$mine = @(Get-Process WINWORD -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id } | ForEach-Object { $_.Id })
+Set-Content -Path $env:DD_PID_OUT -Value ($mine -join ',') -Encoding ascii
 $word.Visible = $false
 $word.DisplayAlerts = 0
+$word.Options.SaveNormalPrompt = $false
 try {
-    $doc = $word.Documents.Open($env:DD_DOCX_IN, $false, $true)
+    # FileName, ConfirmConversions, ReadOnly, AddToRecentFiles, Password, PasswordTemplate, Revert,
+    # WritePassword, WritePasswordTemplate, Format, Encoding, Visible, OpenAndRepair, ..., NoEncodingDialog
+    $doc = $word.Documents.Open($env:DD_DOCX_IN, $false, $true, $false, '', '', $true, '', '', 0, [Type]::Missing, $false, $false, [Type]::Missing, $true)
     try { $doc.SaveAs([ref]$env:DD_PDF_OUT, [ref]17) } finally { $doc.Close([ref]0) }
 } finally {
-    $word.Quit()
+    $word.NormalTemplate.Saved = $true
+    $word.Quit([ref]0)
     [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($word)
 }
 """
+
+# Word instances started side by side compete for Word's shared Normal template and can wait on an
+# invisible prompt forever, so Word conversions run one at a time.
+_WORD_LOCK = threading.Lock()
 
 
 class PdfConverterUnavailable(RuntimeError):
@@ -79,13 +93,30 @@ def _convert_with_libreoffice(soffice: str, docx_path: Path, out_dir: Path) -> P
     return pdf
 
 
+def _stop_started_word(pid_file: Path) -> None:
+    """Stop only the Word process(es) this conversion started (their PIDs were recorded at start)."""
+    try:
+        pids = [p for p in pid_file.read_text(encoding="ascii").strip().split(",") if p.strip().isdigit()]
+    except OSError:
+        return
+    for pid in pids:
+        subprocess.run(["taskkill.exe", "/PID", pid, "/F", "/T"], capture_output=True, timeout=30)
+        logger.warning("Stopped Microsoft Word process %s left by a PDF conversion that did not finish.", pid)
+
+
 def _convert_with_word(docx_path: Path, out_dir: Path) -> Path:
     pdf = out_dir / (docx_path.stem + ".pdf")
-    env = {**os.environ, "DD_DOCX_IN": str(docx_path), "DD_PDF_OUT": str(pdf)}
-    subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _WORD_SCRIPT],
-        check=True, capture_output=True, timeout=TIMEOUT_SECONDS, env=env,
-    )
+    pid_file = out_dir / "word.pid"
+    env = {**os.environ, "DD_DOCX_IN": str(docx_path), "DD_PDF_OUT": str(pdf), "DD_PID_OUT": str(pid_file)}
+    with _WORD_LOCK:
+        try:
+            subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _WORD_SCRIPT],
+                check=True, capture_output=True, timeout=TIMEOUT_SECONDS, env=env,
+            )
+        except Exception:
+            _stop_started_word(pid_file)  # never leave a hidden Word running after a failure
+            raise
     if not pdf.exists():
         raise RuntimeError("Microsoft Word did not produce a PDF.")
     return pdf

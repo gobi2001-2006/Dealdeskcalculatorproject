@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Search, Plus, Loader2, AlertCircle, Database, Info, RefreshCw } from 'lucide-react'
 import { CatalogueTopNav } from './CatalogueTopNav'
-import { SummaryStrip } from './SummaryStrip'
 import { ProductFamiliesSidebar } from './ProductFamiliesSidebar'
 import { ProductTable } from './ProductTable'
 import { AddFamilyModal } from './AddFamilyModal'
@@ -388,12 +387,6 @@ export function CataloguePage() {
     <div className="h-screen w-full flex flex-col bg-white overflow-hidden text-slate-800 antialiased font-sans">
       {/* 1. Top Navigation: Dark navy header with brand and navigation */}
       <CatalogueTopNav />
-
-      {/* 2. Summary Strip: Client, Countries, Product Lines, FCV, Services, Grand Total */}
-      <SummaryStrip
-        productLinesCount={families.length}
-        totalProductsCount={products.length}
-      />
 
       {/* Backend Integration & Status Banners */}
       <div className="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between text-[11px] shrink-0 gap-2">

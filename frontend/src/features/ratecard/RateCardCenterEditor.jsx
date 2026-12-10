@@ -417,8 +417,11 @@ export function RateCardCenterEditor({
   }
 
   return (
-    <div className={`flex-1 min-w-0 h-full overflow-y-auto p-4 sm:p-6 bg-slate-100/60 ${className}`}>
-      <div className="w-full max-w-7xl mx-auto space-y-5">
+    // From md up the controls card stays put and only the rates below it scroll (nothing slides under
+    // the card); on a phone the whole column scrolls as one.
+    <div className={`flex-1 min-w-0 h-full flex-col overflow-y-auto md:overflow-hidden bg-slate-100/60 ${className}`}>
+      <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-6 md:pb-3 md:border-b md:border-slate-200/80">
+      <div className="w-full max-w-7xl mx-auto">
         {/* Top Configuration Controls Card */}
         <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-2xs space-y-4">
         {/* Row 1: Deployment Architecture, Commercial Pricing Model & Country/Currency Selectors */}
@@ -615,7 +618,11 @@ export function RateCardCenterEditor({
           </div>
         </div>
       </div>
+      </div>
+      </div>
 
+      <div className="md:flex-1 md:min-h-0 md:overflow-y-auto px-4 sm:px-6 pt-5 md:pt-4 pb-4 sm:pb-6">
+      <div className="w-full max-w-7xl mx-auto space-y-5">
       {/* Conditional Rendering based on activeTab */}
       {activeTab === 'registry-table' ? (
         <RateCardRegistryTable
@@ -758,6 +765,7 @@ export function RateCardCenterEditor({
       />
         </>
       )}
+      </div>
       </div>
     </div>
   )
