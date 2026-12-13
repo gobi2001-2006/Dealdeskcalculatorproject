@@ -34,6 +34,8 @@ import {
   readCalculationTotals,
   validateDiscountPct,
 } from '../../utils/calculationView'
+import { canEditDiscounts, sessionRoleLabel } from '../../auth/session'
+import { PROPOSAL_LOCKED_MESSAGE, isProposalLocked } from '../../utils/proposalLock'
 
 function draftVersionOf(detail) {
   return (detail?.versions || []).filter((v) => v.status === 'draft').sort((a, b) => b.version_no - a.version_no)[0] || null
@@ -134,10 +136,12 @@ export function PricingPage() {
   const [toastMessage, setToastMessage] = useState('')
   const [toastType, setToastType] = useState('success')
   const [isSaving, setIsSaving] = useState(false)
+  const isLocked = isProposalLocked(clientInfo?.status)
+  const canEdit = canEditDiscounts() && !isLocked
   // Discount state on screen belongs to exactly one proposal: saving is allowed only once that
   // proposal's own saved discounts have loaded (never with another proposal's values).
   const [discountsLoadedFor, setDiscountsLoadedFor] = useState(null)
-  // Approval thresholds come from the approval_thresholds table (display only, not enforced).
+  // Approval thresholds come from the approval_thresholds table (display only: the backend applies them).
   const [thresholds, setThresholds] = useState(null)
   const [thresholdError, setThresholdError] = useState('')
 
@@ -186,6 +190,8 @@ export function PricingPage() {
           setClientInfo(restored.clientInfo)
           setCountryConfigs(restored.countryConfigs)
           if (restored.countryConfigs[0]) setFocusedCountryId(restored.countryConfigs[0].id)
+        } else {
+          setClientInfo((prev) => ({ ...prev, status: detail.status }))
         }
         setSavedLineItems(restored.lineItems)
         // Line discounts come from the saved line items (reasons are screen-only, kept only while
@@ -318,7 +324,7 @@ export function PricingPage() {
   const pending = 'Pending calculation'
 
   return (
-    <div className="h-screen w-full flex flex-col bg-slate-100 overflow-hidden text-slate-800 antialiased font-sans">
+    <div className="h-screen w-full flex flex-col bg-white overflow-hidden text-slate-800 antialiased font-sans">
       <CatalogueTopNav activeSection="pricing" />
 
       <SummaryStrip
@@ -342,7 +348,7 @@ export function PricingPage() {
               : 'bg-rose-50 text-rose-900 border-rose-200'
           }`}
         >
-          <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+          <div className="flex items-center gap-2 w-full">
             {toastType === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
             ) : toastType === 'warning' ? (
@@ -369,7 +375,19 @@ export function PricingPage() {
         </div>
       )}
 
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden bg-[#F8FAFC]">
+      {!canEdit && (
+        <div role="status" className="px-4 sm:px-6 py-2.5 text-[12px] border-b bg-amber-50 text-amber-900 border-amber-200 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>Read-Only Mode:</strong>{' '}
+                {isLocked
+                  ? PROPOSAL_LOCKED_MESSAGE
+                  : `Your role (${sessionRoleLabel()}) has view access. An Admin can allow editing discounts on Roles & Permissions.`}
+          </span>
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden bg-white">
         <IncludedProductsSidebar
           lookup={lookup}
           countryConfigs={countryConfigs || []}
@@ -391,6 +409,7 @@ export function PricingPage() {
             overallDiscount={overall}
             serviceDiscount={service}
             calculationSnapshot={calcApiResult?.data}
+            readOnly={!canEdit}
             onUpdateLineDiscount={updateLineItemDiscount}
             onUpdateOverallDiscount={(patch) =>
               setOverallDiscounts((prev) => ({ ...prev, [activeKey]: { ...(prev[activeKey] || emptyDiscount), ...patch } }))
@@ -411,6 +430,7 @@ export function PricingPage() {
             calculationSnapshot={calcApiResult?.status === 'success' ? calcApiResult.data : null}
             isSaving={isSaving}
             isCalculating={isSaving}
+            canEdit={canEdit}
             onSavePrototype={handleSavePricing}
           />
           <ApprovalPoliciesCard thresholds={thresholds} loadError={thresholdError} />

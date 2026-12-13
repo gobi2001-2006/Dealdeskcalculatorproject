@@ -115,7 +115,7 @@ export function FeaturesTable({
     <div className="mt-3">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-orange-600" aria-hidden="true" />
+          <Sparkles className="w-4 h-4 text-primary-600" aria-hidden="true" />
           <h4 className="text-[14px] sm:text-[15px] font-bold text-slate-900 tracking-tight">
             À la Carte Features & Add-ons
           </h4>
@@ -157,7 +157,7 @@ export function FeaturesTable({
                       isIncludedInPack
                         ? 'bg-emerald-50/40 text-slate-900'
                         : isSelectedAlaCarte
-                        ? 'bg-orange-50/30 text-slate-900'
+                        ? 'bg-primary-50/30 text-slate-900'
                         : 'hover:bg-slate-50/70'
                     }`}
                   >
@@ -173,7 +173,7 @@ export function FeaturesTable({
                           className={`w-4 h-4 rounded border-slate-300 transition-colors ${
                             isIncludedInPack
                               ? 'text-emerald-600 cursor-not-allowed opacity-80'
-                              : 'text-orange-600 focus:ring-orange-500 cursor-pointer'
+                              : 'text-primary-600 focus:ring-primary-500 cursor-pointer'
                           }`}
                           aria-label={`Select ${feat.name}`}
                         />
@@ -183,7 +183,7 @@ export function FeaturesTable({
                     <td className="py-2.5 px-3 font-medium text-slate-900 align-top">
                       <div className="font-semibold text-slate-900 text-[13px]">{feat.name}</div>
                       {isSelectedAlaCarte && (
-                        <div className="mt-2.5 pt-2 border-t border-orange-200/60 space-y-2 text-[11px]">
+                        <div className="mt-2.5 pt-2 border-t border-primary-200/60 space-y-2 text-[11px]">
                           <div className="flex items-center gap-2">
                             <label
                               htmlFor={`feat-qty-${feat.id}`}
@@ -201,7 +201,7 @@ export function FeaturesTable({
                                   onUpdateFeatureHeadcount(feat.id, e.target.value === '' ? '' : Number(e.target.value))
                                 }
                               }}
-                              className="w-28 px-2.5 py-1 text-[13px] sm:text-[14px] font-mono rounded border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-orange-500"
+                              className="w-28 px-2.5 py-1 text-[13px] sm:text-[14px] font-mono rounded border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-primary-500"
                             />
                             <span className="text-[11px] text-slate-500">
                               {rate ? quantityUnitLabel(rate) : 'units'}
@@ -210,7 +210,7 @@ export function FeaturesTable({
 
                           {resolved?.status === 'loading' && (
                             <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                              <Loader2 className="w-3.5 h-3.5 text-orange-600 animate-spin" />
+                              <Loader2 className="w-3.5 h-3.5 text-primary-600 animate-spin" />
                               <span>Resolving rate card for {feat.name}...</span>
                             </div>
                           )}
@@ -256,8 +256,8 @@ export function FeaturesTable({
                           <span>Included in Pack</span>
                         </span>
                       ) : isSelectedAlaCarte ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-orange-100 text-orange-800">
-                          <CheckCircle2 className="w-3 h-3 text-orange-600" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-primary-100 text-primary-800">
+                          <CheckCircle2 className="w-3 h-3 text-primary-600" aria-hidden="true" />
                           <span>À la Carte Add-on</span>
                         </span>
                       ) : (
@@ -279,7 +279,7 @@ export function FeaturesTable({
                             )}
                           </div>
                         ) : resolved?.status === 'loading' ? (
-                          <span className="text-orange-600 font-mono text-[10px]">Resolving...</span>
+                          <span className="text-primary-600 font-mono text-[10px]">Resolving...</span>
                         ) : resolved?.status === 'missing' ? (
                           <span className="text-amber-700 font-medium font-mono text-[10px]">No Rate Card</span>
                         ) : (

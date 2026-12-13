@@ -31,7 +31,7 @@ export function PlatformRatesTable({
   const periodLabel = unitRateBasisLabel(unitRateBasis)
   const lockedUom = lockedUomId ? allowedUoms.find((u) => String(u.id) === String(lockedUomId)) : null
   const inputClass =
-    'px-2.5 py-1.5 text-right font-mono text-[13px] sm:text-[14px] border rounded focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed bg-white'
+    'px-2.5 py-1.5 text-right font-mono text-[13px] sm:text-[14px] border rounded focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed bg-white'
 
   return (
     <div className="space-y-2">
@@ -91,7 +91,7 @@ export function PlatformRatesTable({
                         {row.items.map((it) => (
                           <span
                             key={it.id || it.feature_id}
-                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-orange-50 text-orange-800 border border-orange-200"
+                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary-50 text-primary-800 border border-primary-200"
                             title={it.is_required === false ? 'Optional pack feature' : 'Required pack feature'}
                           >
                             {it.name || it.feature?.name}
@@ -164,7 +164,7 @@ export function PlatformRatesTable({
                       value={uomValue}
                       disabled={isVersionLocked || Boolean(lockedUomId)}
                       onChange={(e) => onChange(row.id, { uomId: e.target.value ? Number(e.target.value) : null })}
-                      className="w-full pl-2.5 pr-6 py-1.5 text-[13px] border border-sky-200 rounded bg-white focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
+                      className="w-full pl-2.5 pr-6 py-1.5 text-[13px] border border-sky-200 rounded bg-white focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"
                     >
                       <option value="">{allowedUoms.length ? 'Select UOM' : 'No UOMs available'}</option>
                       {!uomIsAllowed && (

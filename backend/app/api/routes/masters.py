@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.api.errors import DOMAIN_ERRORS, http_error
 from app.db.session import get_db
-from app.models.governance import ApprovalThreshold
+from app.services.permission_service import require_any_permission, require_permission
+from app.models.governance import ApprovalThreshold, Role
+from app.models.rate_card import ServiceRate
 from app.schemas.governance import ApprovalThresholdResponse
 from app.models.master_data import (
     Currency,
@@ -84,10 +86,22 @@ from app.services.master_service import (
 
 router = APIRouter()
 
+master_read_perm = require_any_permission("proposal.view", "admin.masters", allow_bootstrap=True)
+master_write_perm = require_permission("admin.masters", allow_bootstrap=True)
+
 
 # =============================================================================
 # Helper Request Schemas for UI Integration
 # =============================================================================
+
+class MasterRoleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True, str_strip_whitespace=True)
+
+    id: Optional[int] = None
+    code: Optional[str] = None
+    name: str
+    source: Optional[str] = None
+
 
 class CountryCreatePayload(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -130,12 +144,20 @@ class FxRateCreatePayload(BaseModel):
 # =============================================================================
 
 @router.get("/currencies", response_model=List[CurrencyResponse], summary="List all currencies")
-def list_currencies(status: Optional[str] = Query(None), db: Session = Depends(get_db)):
+def list_currencies(
+    status: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     return service_list_currencies(db=db, status=status)
 
 
 @router.post("/currencies", response_model=CurrencyResponse, status_code=status.HTTP_201_CREATED, summary="Create currency")
-def create_currency(payload: CurrencyCreate, db: Session = Depends(get_db)):
+def create_currency(
+    payload: CurrencyCreate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_create_currency(db=db, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -147,12 +169,20 @@ def create_currency(payload: CurrencyCreate, db: Session = Depends(get_db)):
 # =============================================================================
 
 @router.get("/countries", response_model=List[CountryDetailResponse], summary="List all countries with currencies")
-def list_countries(status: Optional[str] = Query(None), db: Session = Depends(get_db)):
+def list_countries(
+    status: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     return service_list_countries(db=db, status=status)
 
 
 @router.post("/countries", response_model=CountryDetailResponse, status_code=status.HTTP_201_CREATED, summary="Create country")
-def create_country(payload: CountryCreatePayload, db: Session = Depends(get_db)):
+def create_country(
+    payload: CountryCreatePayload,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_create_country(
             db=db,
@@ -171,7 +201,11 @@ def create_country(payload: CountryCreatePayload, db: Session = Depends(get_db))
 
 
 @router.get("/countries/{country_id}", response_model=CountryDetailResponse, summary="Get country by ID")
-def get_country(country_id: int, db: Session = Depends(get_db)):
+def get_country(
+    country_id: int,
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     country = service_get_country(db=db, country_id=country_id)
     if not country:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Country with id {country_id} not found")
@@ -179,7 +213,12 @@ def get_country(country_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/countries/{country_id}", response_model=CountryDetailResponse, summary="Update country")
-def update_country(country_id: int, payload: CountryUpdate, db: Session = Depends(get_db)):
+def update_country(
+    country_id: int,
+    payload: CountryUpdate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_update_country(db=db, country_id=country_id, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -187,7 +226,11 @@ def update_country(country_id: int, payload: CountryUpdate, db: Session = Depend
 
 
 @router.delete("/countries/{country_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete country")
-def delete_country(country_id: int, db: Session = Depends(get_db)):
+def delete_country(
+    country_id: int,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         service_delete_country(db=db, country_id=country_id)
     except DOMAIN_ERRORS as exc:
@@ -199,12 +242,20 @@ def delete_country(country_id: int, db: Session = Depends(get_db)):
 # =============================================================================
 
 @router.get("/customer-tiers", response_model=List[CustomerTierResponse], summary="List all customer tiers")
-def list_customer_tiers(status: Optional[str] = Query(None), db: Session = Depends(get_db)):
+def list_customer_tiers(
+    status: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     return service_list_customer_tiers(db=db, status=status)
 
 
 @router.post("/customer-tiers", response_model=CustomerTierResponse, status_code=status.HTTP_201_CREATED, summary="Create customer tier")
-def create_customer_tier(payload: CustomerTierCreatePayload, db: Session = Depends(get_db)):
+def create_customer_tier(
+    payload: CustomerTierCreatePayload,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         tier_data = CustomerTierCreate(
             name=payload.name,
@@ -221,7 +272,11 @@ def create_customer_tier(payload: CustomerTierCreatePayload, db: Session = Depen
 
 
 @router.get("/customer-tiers/{tier_id}", response_model=CustomerTierResponse, summary="Get customer tier by ID")
-def get_customer_tier(tier_id: int, db: Session = Depends(get_db)):
+def get_customer_tier(
+    tier_id: int,
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     tier = service_get_customer_tier(db=db, tier_id=tier_id)
     if not tier:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Customer tier with id {tier_id} not found")
@@ -229,7 +284,12 @@ def get_customer_tier(tier_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/customer-tiers/{tier_id}", response_model=CustomerTierResponse, summary="Update customer tier")
-def update_customer_tier(tier_id: int, payload: CustomerTierUpdate, db: Session = Depends(get_db)):
+def update_customer_tier(
+    tier_id: int,
+    payload: CustomerTierUpdate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_update_customer_tier(db=db, tier_id=tier_id, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -237,7 +297,11 @@ def update_customer_tier(tier_id: int, payload: CustomerTierUpdate, db: Session 
 
 
 @router.delete("/customer-tiers/{tier_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete customer tier")
-def delete_customer_tier(tier_id: int, db: Session = Depends(get_db)):
+def delete_customer_tier(
+    tier_id: int,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         service_delete_customer_tier(db=db, tier_id=tier_id)
     except DOMAIN_ERRORS as exc:
@@ -249,12 +313,20 @@ def delete_customer_tier(tier_id: int, db: Session = Depends(get_db)):
 # =============================================================================
 
 @router.get("/deployment-models", response_model=List[DeploymentModelResponse], summary="List all deployment models")
-def list_deployment_models(status: Optional[str] = Query(None), db: Session = Depends(get_db)):
+def list_deployment_models(
+    status: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     return service_list_deployment_models(db=db, status=status)
 
 
 @router.post("/deployment-models", response_model=DeploymentModelResponse, status_code=status.HTTP_201_CREATED, summary="Create deployment model")
-def create_deployment_model(payload: DeploymentModelCreate, db: Session = Depends(get_db)):
+def create_deployment_model(
+    payload: DeploymentModelCreate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_create_deployment_model(db=db, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -262,7 +334,12 @@ def create_deployment_model(payload: DeploymentModelCreate, db: Session = Depend
 
 
 @router.patch("/deployment-models/{model_id}", response_model=DeploymentModelResponse, summary="Update deployment model")
-def update_deployment_model(model_id: int, payload: DeploymentModelUpdate, db: Session = Depends(get_db)):
+def update_deployment_model(
+    model_id: int,
+    payload: DeploymentModelUpdate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_update_deployment_model(db=db, model_id=model_id, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -270,7 +347,11 @@ def update_deployment_model(model_id: int, payload: DeploymentModelUpdate, db: S
 
 
 @router.delete("/deployment-models/{model_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete deployment model")
-def delete_deployment_model(model_id: int, db: Session = Depends(get_db)):
+def delete_deployment_model(
+    model_id: int,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         service_delete_deployment_model(db=db, model_id=model_id)
     except DOMAIN_ERRORS as exc:
@@ -282,12 +363,20 @@ def delete_deployment_model(model_id: int, db: Session = Depends(get_db)):
 # =============================================================================
 
 @router.get("/pricing-models", response_model=List[PricingModelResponse], summary="List all pricing models")
-def list_pricing_models(status: Optional[str] = Query(None), db: Session = Depends(get_db)):
+def list_pricing_models(
+    status: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     return service_list_pricing_models(db=db, status=status)
 
 
 @router.post("/pricing-models", response_model=PricingModelResponse, status_code=status.HTTP_201_CREATED, summary="Create pricing model")
-def create_pricing_model(payload: PricingModelCreate, db: Session = Depends(get_db)):
+def create_pricing_model(
+    payload: PricingModelCreate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_create_pricing_model(db=db, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -295,7 +384,12 @@ def create_pricing_model(payload: PricingModelCreate, db: Session = Depends(get_
 
 
 @router.patch("/pricing-models/{model_id}", response_model=PricingModelResponse, summary="Update pricing model")
-def update_pricing_model(model_id: int, payload: PricingModelUpdate, db: Session = Depends(get_db)):
+def update_pricing_model(
+    model_id: int,
+    payload: PricingModelUpdate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_update_pricing_model(db=db, model_id=model_id, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -303,7 +397,11 @@ def update_pricing_model(model_id: int, payload: PricingModelUpdate, db: Session
 
 
 @router.delete("/pricing-models/{model_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete pricing model")
-def delete_pricing_model(model_id: int, db: Session = Depends(get_db)):
+def delete_pricing_model(
+    model_id: int,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         service_delete_pricing_model(db=db, model_id=model_id)
     except DOMAIN_ERRORS as exc:
@@ -315,7 +413,11 @@ def delete_pricing_model(model_id: int, db: Session = Depends(get_db)):
     response_model=List[UnitOfMeasureResponse],
     summary="Retrieve allowed units of measure for a pricing model",
 )
-def get_allowed_uoms_for_pricing_model(model_id: int, db: Session = Depends(get_db)):
+def get_allowed_uoms_for_pricing_model(
+    model_id: int,
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_list_allowed_uoms_for_pricing_model(db=db, pricing_model_id=model_id)
     except DOMAIN_ERRORS as exc:
@@ -327,7 +429,10 @@ def get_allowed_uoms_for_pricing_model(model_id: int, db: Session = Depends(get_
     response_model=List[ApprovalThresholdResponse],
     summary="List approval thresholds in effect today (read-only)",
 )
-def list_approval_thresholds(db: Session = Depends(get_db)):
+def list_approval_thresholds(
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     """Active approval thresholds whose validity covers today, straight from approval_thresholds.
 
     Shown on Pricing & Discounts instead of invented demo values. Nothing enforces them yet.
@@ -353,13 +458,18 @@ def list_approval_thresholds(db: Session = Depends(get_db)):
 def list_fx_rates(
     from_currency_id: Optional[int] = Query(None),
     to_currency_id: Optional[int] = Query(None),
+    user_id: Optional[int] = Depends(master_read_perm),
     db: Session = Depends(get_db),
 ):
     return service_list_fx_rates(db=db, from_currency_id=from_currency_id, to_currency_id=to_currency_id)
 
 
 @router.post("/fx-rates", response_model=FxRateDetailResponse, status_code=status.HTTP_201_CREATED, summary="Create FX rate")
-def create_fx_rate(payload: FxRateCreatePayload, db: Session = Depends(get_db)):
+def create_fx_rate(
+    payload: FxRateCreatePayload,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_create_fx_rate(
             db=db,
@@ -374,7 +484,11 @@ def create_fx_rate(payload: FxRateCreatePayload, db: Session = Depends(get_db)):
 
 
 @router.delete("/fx-rates/{fx_rate_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete FX rate")
-def delete_fx_rate(fx_rate_id: int, db: Session = Depends(get_db)):
+def delete_fx_rate(
+    fx_rate_id: int,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         service_delete_fx_rate(db=db, fx_rate_id=fx_rate_id)
     except DOMAIN_ERRORS as exc:
@@ -386,7 +500,10 @@ def delete_fx_rate(fx_rate_id: int, db: Session = Depends(get_db)):
 # =============================================================================
 
 @router.get("/contract-terms", response_model=List[ContractTermResponse], summary="List all contract terms")
-def list_contract_terms(db: Session = Depends(get_db)):
+def list_contract_terms(
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     stmt = select(ContractTerm).order_by(ContractTerm.id)
     return db.execute(stmt).scalars().all()
 
@@ -395,6 +512,7 @@ def list_contract_terms(db: Session = Depends(get_db)):
 def list_units_of_measure(
     status: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(master_read_perm),
     db: Session = Depends(get_db),
 ):
     return service_list_units_of_measure(db=db, status=status, category=category)
@@ -406,7 +524,11 @@ def list_units_of_measure(
     status_code=status.HTTP_201_CREATED,
     summary="Create a new unit of measure",
 )
-def create_unit_of_measure(payload: UnitOfMeasureCreate, db: Session = Depends(get_db)):
+def create_unit_of_measure(
+    payload: UnitOfMeasureCreate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_create_unit_of_measure(db=db, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -418,7 +540,11 @@ def create_unit_of_measure(payload: UnitOfMeasureCreate, db: Session = Depends(g
     response_model=UnitOfMeasureResponse,
     summary="Get unit of measure by ID",
 )
-def get_unit_of_measure(uom_id: int, db: Session = Depends(get_db)):
+def get_unit_of_measure(
+    uom_id: int,
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     uom = service_get_unit_of_measure(db=db, uom_id=uom_id)
     if not uom:
         raise HTTPException(
@@ -434,7 +560,10 @@ def get_unit_of_measure(uom_id: int, db: Session = Depends(get_db)):
     summary="Update an existing unit of measure",
 )
 def update_unit_of_measure(
-    uom_id: int, payload: UnitOfMeasureUpdate, db: Session = Depends(get_db)
+    uom_id: int,
+    payload: UnitOfMeasureUpdate,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
 ):
     try:
         return service_update_unit_of_measure(db=db, uom_id=uom_id, data=payload)
@@ -447,7 +576,11 @@ def update_unit_of_measure(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete or retire a unit of measure",
 )
-def delete_unit_of_measure(uom_id: int, db: Session = Depends(get_db)):
+def delete_unit_of_measure(
+    uom_id: int,
+    user_id: Optional[int] = Depends(master_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         service_delete_unit_of_measure(db=db, uom_id=uom_id)
     except DOMAIN_ERRORS as exc:
@@ -459,8 +592,66 @@ def delete_unit_of_measure(uom_id: int, db: Session = Depends(get_db)):
     response_model=List[DeploymentPricingOptionResponse],
     summary="List which pricing models are allowed for each deployment model",
 )
-def list_deployment_pricing_options(db: Session = Depends(get_db)):
+def list_deployment_pricing_options(
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
     stmt = select(DeploymentPricingOption).order_by(
         DeploymentPricingOption.deployment_model_id, DeploymentPricingOption.pricing_model_id
     )
     return db.execute(stmt).scalars().all()
+
+
+@router.get(
+    "/roles",
+    response_model=List[MasterRoleResponse],
+    summary="List available roles from service rates and governance masters",
+)
+def list_master_roles(
+    user_id: Optional[int] = Depends(master_read_perm),
+    db: Session = Depends(get_db),
+):
+    """Fetch distinct active roles from ServiceRate and governance Role tables."""
+    sr_roles = (
+        db.query(ServiceRate.role_name)
+        .filter(
+            ServiceRate.role_name.isnot(None),
+            ServiceRate.status != "retired",
+        )
+        .distinct()
+        .all()
+    )
+
+    gov_roles = db.query(Role.id, Role.code, Role.name).all()
+
+    results: List[MasterRoleResponse] = []
+    seen = set()
+
+    for idx, (role_name,) in enumerate(sr_roles, start=1):
+        clean_name = (role_name or "").strip()
+        if clean_name and clean_name.lower() not in seen:
+            seen.add(clean_name.lower())
+            results.append(
+                MasterRoleResponse(
+                    id=idx,
+                    code=clean_name.lower().replace(" ", "_"),
+                    name=clean_name,
+                    source="service_rate",
+                )
+            )
+
+    for role in gov_roles:
+        clean_name = (role.name or "").strip()
+        if clean_name and clean_name.lower() not in seen:
+            seen.add(clean_name.lower())
+            results.append(
+                MasterRoleResponse(
+                    id=len(results) + 1,
+                    code=role.code,
+                    name=clean_name,
+                    source="governance_role",
+                )
+            )
+
+    results.sort(key=lambda r: r.name)
+    return results

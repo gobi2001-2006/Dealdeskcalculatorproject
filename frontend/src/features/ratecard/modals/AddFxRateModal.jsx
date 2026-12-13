@@ -48,7 +48,7 @@ export function AddFxRateModal({ isOpen, onClose, onSave, currencies = [] }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-fx-rate-title"
@@ -57,7 +57,7 @@ export function AddFxRateModal({ isOpen, onClose, onSave, currencies = [] }) {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center">
               <ArrowRightLeft className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -97,7 +97,7 @@ export function AddFxRateModal({ isOpen, onClose, onSave, currencies = [] }) {
                 id="source-currency"
                 value={sourceCurrency}
                 onChange={(e) => setSourceCurrency(e.target.value)}
-                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               >
                 <option value="">Select currency</option>
                 {currencies.map((c) => (
@@ -115,7 +115,7 @@ export function AddFxRateModal({ isOpen, onClose, onSave, currencies = [] }) {
                 id="target-currency"
                 value={targetCurrency}
                 onChange={(e) => setTargetCurrency(e.target.value)}
-                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               >
                 <option value="">Select currency</option>
                 {currencies.map((c) => (
@@ -139,7 +139,7 @@ export function AddFxRateModal({ isOpen, onClose, onSave, currencies = [] }) {
               value={ratePerUnit}
               onChange={(e) => setRatePerUnit(e.target.value)}
               placeholder="e.g. 83.25"
-              className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               autoFocus
             />
           </div>
@@ -155,7 +155,7 @@ export function AddFxRateModal({ isOpen, onClose, onSave, currencies = [] }) {
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="e.g. OANDA, Central Bank"
-                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
             </div>
             <div>
@@ -167,7 +167,7 @@ export function AddFxRateModal({ isOpen, onClose, onSave, currencies = [] }) {
                 type="date"
                 value={effectiveDate}
                 onChange={(e) => setEffectiveDate(e.target.value)}
-                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
             </div>
           </div>
@@ -182,7 +182,7 @@ export function AddFxRateModal({ isOpen, onClose, onSave, currencies = [] }) {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-[13px] font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg shadow-2xs transition-colors cursor-pointer"
+              className="px-4 py-2 text-[13px] font-bold text-white bg-primary-600 hover:bg-primary-400 rounded-full shadow-2xs transition-colors cursor-pointer"
             >
               Save Exchange Rate
             </button>

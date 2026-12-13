@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.errors import DOMAIN_ERRORS, http_error
 from app.db.session import get_db
+from app.services.permission_service import require_any_permission, require_permission
 from app.models.master_data import Country, PricingModel, UnitOfMeasure
 from app.models.rate_card import RateCard
 from app.schemas.rate_card import (
@@ -60,6 +61,9 @@ from app.services.rate_service import (
 )
 
 router = APIRouter()
+
+rate_read_perm = require_any_permission("proposal.view", "admin.masters", allow_bootstrap=True)
+rate_write_perm = require_permission("admin.masters", allow_bootstrap=True)
 
 
 # =============================================================================
@@ -204,7 +208,11 @@ class RateCardTargetSavePayload(BaseModel):
         409: {"description": "More than one row matches (ambiguous)"},
     },
 )
-def resolve_rates(request: RateCardResolveRequest, db: Session = Depends(get_db)):
+def resolve_rates(
+    request: RateCardResolveRequest,
+    user_id: Optional[int] = Depends(rate_read_perm),
+    db: Session = Depends(get_db),
+):
     try:
         version_id = resolve_active_rate_card_version(db, request.rate_card_version_id).id
 
@@ -296,17 +304,28 @@ def resolve_rates(request: RateCardResolveRequest, db: Session = Depends(get_db)
 # =============================================================================
 
 @router.get("/versions", response_model=List[RateCardVersionResponse], summary="List all rate card versions")
-def list_versions(status: Optional[str] = Query(None), db: Session = Depends(get_db)):
+def list_versions(
+    status: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(rate_read_perm),
+    db: Session = Depends(get_db),
+):
     return service_list_rate_card_versions(db=db, status=status)
 
 
 @router.get("/versions/active", response_model=Optional[RateCardVersionResponse], summary="Get currently active rate card version")
-def get_active_version(db: Session = Depends(get_db)):
+def get_active_version(
+    user_id: Optional[int] = Depends(rate_read_perm),
+    db: Session = Depends(get_db),
+):
     return service_get_active_rate_card_version(db=db)
 
 
 @router.post("/versions", response_model=RateCardVersionResponse, status_code=status.HTTP_201_CREATED, summary="Create rate card version")
-def create_version(payload: RateCardVersionCreate, db: Session = Depends(get_db)):
+def create_version(
+    payload: RateCardVersionCreate,
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_create_rate_card_version(db=db, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -314,7 +333,12 @@ def create_version(payload: RateCardVersionCreate, db: Session = Depends(get_db)
 
 
 @router.post("/versions/{version_id}/activate", response_model=RateCardVersionResponse, summary="Activate a rate card version")
-def activate_version(version_id: int, activated_by: Optional[str] = Query(None), db: Session = Depends(get_db)):
+def activate_version(
+    version_id: int,
+    activated_by: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_activate_rate_card_version(db=db, version_id=version_id, activated_by=activated_by)
     except DOMAIN_ERRORS as exc:
@@ -329,13 +353,18 @@ def activate_version(version_id: int, activated_by: Optional[str] = Query(None),
 def list_service_rates(
     country_id: Optional[int] = Query(None),
     status: Optional[str] = Query(None),
+    user_id: Optional[int] = Depends(rate_read_perm),
     db: Session = Depends(get_db),
 ):
     return service_list_service_rates(db=db, country_id=country_id, status=status)
 
 
 @router.post("/service-rates", response_model=ServiceRateDetailResponse, status_code=status.HTTP_201_CREATED, summary="Create a service rate")
-def create_service_rate(payload: ServiceRateCreatePayload, db: Session = Depends(get_db)):
+def create_service_rate(
+    payload: ServiceRateCreatePayload,
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     name = (payload.role_name or payload.service_line or "").strip()
     if not name:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="role_name or service_line is required")
@@ -367,7 +396,11 @@ def create_service_rate(payload: ServiceRateCreatePayload, db: Session = Depends
 
 
 @router.get("/service-rates/{service_rate_id}", response_model=ServiceRateDetailResponse, summary="Get service rate by ID")
-def get_service_rate(service_rate_id: int, db: Session = Depends(get_db)):
+def get_service_rate(
+    service_rate_id: int,
+    user_id: Optional[int] = Depends(rate_read_perm),
+    db: Session = Depends(get_db),
+):
     sr = service_get_service_rate(db=db, service_rate_id=service_rate_id)
     if not sr:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Service rate with id {service_rate_id} not found")
@@ -375,7 +408,12 @@ def get_service_rate(service_rate_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/service-rates/{service_rate_id}", response_model=ServiceRateDetailResponse, summary="Update service rate")
-def update_service_rate(service_rate_id: int, payload: ServiceRateUpdate, db: Session = Depends(get_db)):
+def update_service_rate(
+    service_rate_id: int,
+    payload: ServiceRateUpdate,
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_update_service_rate(db=db, service_rate_id=service_rate_id, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -383,7 +421,11 @@ def update_service_rate(service_rate_id: int, payload: ServiceRateUpdate, db: Se
 
 
 @router.delete("/service-rates/{service_rate_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete service rate")
-def delete_service_rate(service_rate_id: int, db: Session = Depends(get_db)):
+def delete_service_rate(
+    service_rate_id: int,
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         service_delete_service_rate(db=db, service_rate_id=service_rate_id)
     except DOMAIN_ERRORS as exc:
@@ -403,6 +445,7 @@ def list_rate_cards(
     tier_id: Optional[int] = Query(None),
     pack_version_id: Optional[int] = Query(None),
     feature_id: Optional[int] = Query(None),
+    user_id: Optional[int] = Depends(rate_read_perm),
     db: Session = Depends(get_db),
 ):
     return service_list_rate_cards(
@@ -418,7 +461,11 @@ def list_rate_cards(
 
 
 @router.post("/rate-cards", response_model=RateCardDetailResponse, status_code=status.HTTP_201_CREATED, summary="Create or upsert rate card entry")
-def upsert_rate_card_entry(payload: RateCardUpsertPayload, db: Session = Depends(get_db)):
+def upsert_rate_card_entry(
+    payload: RateCardUpsertPayload,
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     # Resolve rate card version if not provided
     version_id = payload.rate_card_version_id
     if not version_id:
@@ -479,13 +526,14 @@ def upsert_rate_card_entry(payload: RateCardUpsertPayload, db: Session = Depends
 
 @router.delete("/rate-cards/group", status_code=status.HTTP_204_NO_CONTENT, summary="Delete rate card entries for a target across tiers")
 def delete_rate_cards_group(
-    rate_card_version_id: Optional[int] = Query(None),
     country_id: int = Query(...),
     deployment_model_id: int = Query(...),
     pricing_model_id: int = Query(...),
+    rate_card_version_id: Optional[int] = Query(None),
     pack_version_id: Optional[int] = Query(None),
     feature_id: Optional[int] = Query(None),
     uom_id: Optional[int] = Query(None, description="Only delete this UOM schedule"),
+    user_id: Optional[int] = Depends(rate_write_perm),
     db: Session = Depends(get_db),
 ):
     version_id = rate_card_version_id
@@ -515,7 +563,11 @@ def delete_rate_cards_group(
     response_model=List[RateCardDetailResponse],
     summary="Save all tier rows of one pack or feature (tier fixed fees + shared UOM and unit rate)",
 )
-def save_rate_card_target(payload: RateCardTargetSavePayload, db: Session = Depends(get_db)):
+def save_rate_card_target(
+    payload: RateCardTargetSavePayload,
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     version_id = payload.rate_card_version_id
     if not version_id:
         active_v = service_get_active_rate_card_version(db=db)
@@ -542,13 +594,14 @@ def save_rate_card_target(payload: RateCardTargetSavePayload, db: Session = Depe
 
 @router.patch("/rate-cards/group-uom", status_code=status.HTTP_200_OK, summary="Update UOM for a target across tiers")
 def update_rate_cards_group_uom(
-    rate_card_version_id: Optional[int] = Query(None),
     country_id: int = Query(...),
     deployment_model_id: int = Query(...),
     pricing_model_id: int = Query(...),
     uom_id: int = Query(...),
+    rate_card_version_id: Optional[int] = Query(None),
     pack_version_id: Optional[int] = Query(None),
     feature_id: Optional[int] = Query(None),
+    user_id: Optional[int] = Depends(rate_write_perm),
     db: Session = Depends(get_db),
 ):
     version_id = rate_card_version_id
@@ -575,7 +628,11 @@ def update_rate_cards_group_uom(
 
 
 @router.get("/rate-cards/{rate_card_id}", response_model=RateCardDetailResponse, summary="Get rate card entry by ID")
-def get_rate_card(rate_card_id: int, db: Session = Depends(get_db)):
+def get_rate_card(
+    rate_card_id: int,
+    user_id: Optional[int] = Depends(rate_read_perm),
+    db: Session = Depends(get_db),
+):
     rc = service_get_rate_card(db=db, rate_card_id=rate_card_id)
     if not rc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Rate card with id {rate_card_id} not found")
@@ -583,7 +640,12 @@ def get_rate_card(rate_card_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/rate-cards/{rate_card_id}", response_model=RateCardDetailResponse, summary="Update rate card entry")
-def update_rate_card(rate_card_id: int, payload: RateCardUpdate, db: Session = Depends(get_db)):
+def update_rate_card(
+    rate_card_id: int,
+    payload: RateCardUpdate,
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         return service_update_rate_card(db=db, rate_card_id=rate_card_id, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -591,7 +653,11 @@ def update_rate_card(rate_card_id: int, payload: RateCardUpdate, db: Session = D
 
 
 @router.delete("/rate-cards/{rate_card_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete rate card entry")
-def delete_rate_card(rate_card_id: int, db: Session = Depends(get_db)):
+def delete_rate_card(
+    rate_card_id: int,
+    user_id: Optional[int] = Depends(rate_write_perm),
+    db: Session = Depends(get_db),
+):
     try:
         service_delete_rate_card(db=db, rate_card_id=rate_card_id)
     except DOMAIN_ERRORS as exc:

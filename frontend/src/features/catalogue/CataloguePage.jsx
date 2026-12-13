@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Search, Plus, Loader2, AlertCircle, Database, Info, RefreshCw } from 'lucide-react'
 import { CatalogueTopNav } from './CatalogueTopNav'
-import { SummaryStrip } from './SummaryStrip'
 import { ProductFamiliesSidebar } from './ProductFamiliesSidebar'
 import { ProductTable } from './ProductTable'
 import { AddFamilyModal } from './AddFamilyModal'
@@ -385,15 +384,9 @@ export function CataloguePage() {
   }
 
   return (
-    <div className="h-screen w-full flex flex-col bg-slate-100 overflow-hidden text-slate-800 antialiased font-sans">
+    <div className="h-screen w-full flex flex-col bg-white overflow-hidden text-slate-800 antialiased font-sans">
       {/* 1. Top Navigation: Dark navy header with brand and navigation */}
       <CatalogueTopNav />
-
-      {/* 2. Summary Strip: Client, Countries, Product Lines, FCV, Services, Grand Total */}
-      <SummaryStrip
-        productLinesCount={families.length}
-        totalProductsCount={products.length}
-      />
 
       {/* Backend Integration & Status Banners */}
       <div className="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between text-[11px] shrink-0 gap-2">
@@ -466,7 +459,7 @@ export function CataloguePage() {
 
         {/* Main Catalogue Area */}
         <main
-          className="flex-1 flex flex-col p-4 sm:p-5 overflow-hidden bg-[#F8FAFC]"
+          className="flex-1 flex flex-col p-4 sm:p-5 overflow-hidden bg-white"
           aria-label="Product Catalogue Management"
         >
           {/* Catalogue Area Header & Controls */}
@@ -499,7 +492,7 @@ export function CataloguePage() {
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search name or code..."
-                  className="w-full pl-9 pr-3.5 py-2 text-[14px] bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-800 placeholder:text-slate-400 shadow-2xs"
+                  className="w-full pl-9 pr-3.5 py-2 text-[14px] bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-slate-800 placeholder:text-slate-400 shadow-2xs"
                   aria-label="Search name or code"
                 />
               </div>
@@ -507,7 +500,7 @@ export function CataloguePage() {
               <button
                 type="button"
                 onClick={() => setIsAddRowOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 text-[13px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 text-[13px] font-bold text-white bg-primary-600 hover:bg-primary-400 rounded-full shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 cursor-pointer shrink-0"
                 aria-label="Add product row"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />

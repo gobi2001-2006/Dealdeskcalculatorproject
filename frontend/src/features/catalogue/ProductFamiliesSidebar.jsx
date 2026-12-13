@@ -61,14 +61,14 @@ export function ProductFamiliesSidebar({
             onClick={() => onSelectFamily('all')}
             className={`w-full flex items-center justify-between px-4 py-2.5 text-[13px] text-left transition-colors cursor-pointer ${
               selectedFamilyId === 'all'
-                ? 'bg-[#FEF3EC] border-l-4 border-[#F26522] text-[#9A3412] font-semibold pl-3'
+                ? 'bg-primary-100 border-l-4 border-secondary text-primary-600 font-semibold pl-3'
                 : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50 border-l-4 border-transparent'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
               <Layers
                 className={`w-4 h-4 shrink-0 ${
-                  selectedFamilyId === 'all' ? 'text-[#F26522]' : 'text-slate-400'
+                  selectedFamilyId === 'all' ? 'text-primary-600' : 'text-slate-400'
                 }`}
                 aria-hidden="true"
               />
@@ -77,7 +77,7 @@ export function ProductFamiliesSidebar({
             <span
               className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono font-medium ${
                 selectedFamilyId === 'all'
-                  ? 'bg-orange-100 text-orange-800'
+                  ? 'bg-primary-100 text-primary-800'
                   : 'bg-slate-100 text-slate-500'
               }`}
             >
@@ -98,14 +98,14 @@ export function ProductFamiliesSidebar({
                 onClick={() => onSelectFamily(family.id)}
                 className={`w-full flex items-center justify-between px-4 py-2.5 text-[13px] text-left transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#FEF3EC] border-l-4 border-[#F26522] text-[#9A3412] font-semibold pl-3'
+                    ? 'bg-primary-100 border-l-4 border-secondary text-primary-600 font-semibold pl-3'
                     : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50 border-l-4 border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-[#F26522]' : 'text-slate-400'
+                      isActive ? 'text-primary-600' : 'text-slate-400'
                     }`}
                     aria-hidden="true"
                   />
@@ -116,7 +116,7 @@ export function ProductFamiliesSidebar({
                 <span
                   className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono font-medium ${
                     isActive
-                      ? 'bg-orange-100 text-orange-800'
+                      ? 'bg-primary-100 text-primary-800'
                       : 'bg-slate-100 text-slate-500'
                   }`}
                 >
@@ -133,7 +133,7 @@ export function ProductFamiliesSidebar({
         <button
           type="button"
           onClick={onOpenAddFamily}
-          className="w-full py-2.5 px-3 text-[13px] font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 shadow-2xs transition-all flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
+          className="w-full py-2.5 px-3 text-[13px] font-semibold rounded-full border border-primary-600 bg-white text-primary-600 shadow-2xs transition-all flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 cursor-pointer hover:border-primary-400 hover:text-primary-400"
           aria-label="Add a new product family"
         >
           <Plus className="w-4 h-4 text-slate-600" aria-hidden="true" />

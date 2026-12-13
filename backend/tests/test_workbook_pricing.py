@@ -148,9 +148,13 @@ def price(env, tier_idx, dep, pm, uom, qty, months=YEARS * 12):
     n = f"{dep}-{pm}-{uom}-{tier_idx}-{qty}-{months}"
     cust = c.post("/api/customers/", json={"code": f"C-{n}", "name": n, "country_id": ids.india,
                                            "customer_tier_id": ids.tiers[tier_idx]}).json()
-    deal = c.post("/api/deals/", json={"code": f"D-{n}", "name": n, "customer_id": cust["id"], "owner_user_id": ids.user}).json()
-    prop = c.post("/api/proposals/", json={"code": f"P-{n}", "deal_id": deal["id"], "customer_id": cust["id"], "currency_id": ids.inr,
-                                           "created_by_user_id": ids.user, "rate_card_version_id": ids.rcv}).json()
+    deal = c.post("/api/deals/", json={"code": f"D-{n}", "name": n, "customer_id": cust["id"],
+                                       "owner_user_id": ids.user}).json()
+    prop = c.post("/api/proposals/", json={
+        "code": f"P-{n}", "deal_id": deal["id"], "customer_id": cust["id"], "currency_id": ids.inr,
+        "created_by_user_id": ids.user, "rate_card_version_id": ids.rcv,
+    }).json()
+
     assert c.post(f"/api/proposals/{prop['id']}/countries", json={
         "country_id": ids.india, "deployment_model_id": ids.dep[dep], "pricing_model_id": ids.pm[pm],
         "is_primary_deployment": True}).status_code == 201

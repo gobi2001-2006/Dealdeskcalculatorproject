@@ -51,7 +51,7 @@ export function AddProductModal({ isOpen, onClose, onSave, families = [], select
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-product-title"
@@ -60,7 +60,7 @@ export function AddProductModal({ isOpen, onClose, onSave, families = [], select
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center">
               <Plus className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -99,7 +99,7 @@ export function AddProductModal({ isOpen, onClose, onSave, families = [], select
               id="product-family"
               value={familyId}
               onChange={(e) => setFamilyId(e.target.value)}
-              className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
             >
               {families.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -119,7 +119,7 @@ export function AddProductModal({ isOpen, onClose, onSave, families = [], select
               value={solution}
               onChange={(e) => setSolution(e.target.value)}
               placeholder="e.g. Executive Succession Studio"
-              className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               autoFocus
             />
           </div>
@@ -134,7 +134,7 @@ export function AddProductModal({ isOpen, onClose, onSave, families = [], select
               value={subItem}
               onChange={(e) => setSubItem(e.target.value)}
               placeholder="e.g. 9-box calibration matrix and bench strength"
-              className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
             />
           </div>
 
@@ -149,7 +149,7 @@ export function AddProductModal({ isOpen, onClose, onSave, families = [], select
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 placeholder="e.g. TA-NEW-007"
-                className="w-full px-3.5 py-2 text-[14px] font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-3.5 py-2 text-[14px] font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
             </div>
             <div>
@@ -160,7 +160,7 @@ export function AddProductModal({ isOpen, onClose, onSave, families = [], select
                 id="product-type"
                 value={type}
                 onChange={(e) => setType(e.target.value)}
-                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-3.5 py-2 text-[14px] border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               >
                 {PRODUCT_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -181,7 +181,7 @@ export function AddProductModal({ isOpen, onClose, onSave, families = [], select
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-[13px] font-semibold text-white bg-orange-600 hover:bg-orange-700 rounded-lg shadow-2xs transition-colors cursor-pointer"
+              className="px-4 py-2 text-[13px] font-bold text-white bg-primary-600 hover:bg-primary-400 rounded-full shadow-2xs transition-colors cursor-pointer"
             >
               Add Product
             </button>

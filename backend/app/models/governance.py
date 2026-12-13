@@ -54,15 +54,16 @@ class Role(Base):
     __table_args__ = (
         UniqueConstraint("code", name="uq_roles_code"),
         CheckConstraint(
-            "code IN ('admin', 'pricing_desk', 'presales', 'sales_lead', 'business_head', 'cfo')",
+            "code = lower(code) AND length(code) BETWEEN 2 AND 50",
             name="ck_roles_code_allowed",
         ),
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     code: Mapped[str] = mapped_column(
         String(50),
@@ -74,6 +75,11 @@ class Role(Base):
         String(100),
         nullable=False,
         comment="Human-readable role title (e.g. 'Chief Financial Officer')",
+    )
+    description: Mapped[Optional[str]] = mapped_column(
+        String(255),
+        nullable=True,
+        comment="What the role does (Admin -> Users); entered by the Admin or the approved setup",
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -115,9 +121,10 @@ class User(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     email: Mapped[str] = mapped_column(
         String(255),
@@ -133,6 +140,13 @@ class User(Base):
         String(255),
         nullable=False,
         comment="Bcrypt or Argon2 password hash; never exposed in API schemas",
+    )
+    token_version: Mapped[int] = mapped_column(
+        Integer,
+        default=1,
+        server_default=text("1"),
+        nullable=False,
+        comment="Monotonic session version; incremented on password reset/revocation to invalidate prior JWTs",
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean,
@@ -267,9 +281,10 @@ class ApprovalThreshold(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     threshold_type: Mapped[str] = mapped_column(
         String(50),
@@ -362,9 +377,10 @@ class AuditLog(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

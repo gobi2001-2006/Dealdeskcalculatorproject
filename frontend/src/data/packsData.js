@@ -6,13 +6,13 @@
  */
 
 export const PRESET_COLORS = [
-  { name: 'Orange', hex: '#F26522' },
-  { name: 'Blue', hex: '#2563EB' },
-  { name: 'Emerald', hex: '#059669' },
-  { name: 'Purple', hex: '#7C3AED' },
-  { name: 'Rose', hex: '#E11D48' },
-  { name: 'Cyan', hex: '#0891B2' },
-  { name: 'Amber', hex: '#D97706' },
+  { name: 'Primary blue', hex: '#2C6691' },
+  { name: 'Light blue', hex: '#64A0CC' },
+  { name: 'Success green', hex: '#509625' },
+  { name: 'Leave purple', hex: '#A220F6' },
+  { name: 'Error red', hex: '#E86161' },
+  { name: 'Secondary green', hex: '#C6CF58' },
+  { name: 'Revision amber', hex: '#F0B46D' },
 ]
 
 /**

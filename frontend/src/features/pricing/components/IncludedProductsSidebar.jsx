@@ -24,7 +24,7 @@ export function IncludedProductsSidebar({
       >
         <div className="space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-            <Layers className="w-4 h-4 text-orange-600" aria-hidden="true" />
+            <Layers className="w-4 h-4 text-primary-600" aria-hidden="true" />
             <h2 className="text-[12px] font-bold text-slate-900 tracking-tight uppercase">
               Included Products
             </h2>
@@ -41,7 +41,7 @@ export function IncludedProductsSidebar({
             <div className="pt-2">
               <Link
                 to="/calculator"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors"
               >
                 <span>Configure Proposal</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -61,7 +61,7 @@ export function IncludedProductsSidebar({
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-orange-600" aria-hidden="true" />
+          <Layers className="w-4 h-4 text-primary-600" aria-hidden="true" />
           <h2 className="text-[12px] font-bold text-slate-900 tracking-tight uppercase">
             Included Products
           </h2>
@@ -85,7 +85,7 @@ export function IncludedProductsSidebar({
               key={country.id}
               className={`rounded-xl border transition-all overflow-hidden ${
                 isCountryFocused
-                  ? 'border-orange-500/70 bg-orange-50/20 shadow-xs'
+                  ? 'border-primary-500/70 bg-primary-50/20 shadow-xs'
                   : 'border-slate-200 bg-slate-50/40 hover:border-slate-300'
               }`}
             >
@@ -98,7 +98,7 @@ export function IncludedProductsSidebar({
                 }}
                 className={`w-full text-left p-3.5 flex items-center justify-between transition-colors cursor-pointer ${
                   isCountryFocused
-                    ? 'bg-[#0B1528] text-white'
+                    ? 'bg-primary-600 text-white'
                     : 'bg-slate-100 text-slate-800 hover:bg-slate-200/60'
                 }`}
                 aria-current={isCountryFocused ? 'true' : undefined}
@@ -106,7 +106,7 @@ export function IncludedProductsSidebar({
                 <div className="flex items-center gap-2 min-w-0">
                   <Globe
                     className={`w-4 h-4 shrink-0 ${
-                      isCountryFocused ? 'text-orange-400' : 'text-slate-500'
+                      isCountryFocused ? 'text-secondary' : 'text-slate-500'
                     }`}
                     aria-hidden="true"
                   />
@@ -117,7 +117,7 @@ export function IncludedProductsSidebar({
                 <span
                   className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded ${
                     isCountryFocused
-                      ? 'bg-slate-800 text-orange-300 border border-slate-700'
+                      ? 'bg-white/10 text-white border border-white/25'
                       : 'bg-white text-slate-700 border border-slate-200'
                   }`}
                 >
@@ -133,7 +133,7 @@ export function IncludedProductsSidebar({
                 <span className="px-2 py-0.5 rounded bg-slate-100 font-medium">
                   {lookup.deploymentName(country.deploymentModelId)}
                 </span>
-                <span className="px-2 py-0.5 rounded bg-orange-100/70 text-orange-800 font-semibold">
+                <span className="px-2 py-0.5 rounded bg-primary-100/70 text-primary-800 font-semibold">
                   {lookup.pricingModelName(country.pricingModelId)}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-slate-100 font-medium">
@@ -165,13 +165,13 @@ export function IncludedProductsSidebar({
                         }}
                         className={`w-full text-left p-2.5 rounded-lg text-[12px] transition-all flex items-start gap-2 cursor-pointer ${
                           isFamilyFocused
-                            ? 'bg-orange-50 text-orange-950 font-semibold border border-orange-200 shadow-2xs'
+                            ? 'bg-primary-50 text-primary-950 font-semibold border border-primary-200 shadow-2xs'
                             : 'hover:bg-slate-50 text-slate-700'
                         }`}
                       >
                         <FamilyIcon
                           className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            isFamilyFocused ? 'text-orange-600' : 'text-slate-400'
+                            isFamilyFocused ? 'text-primary-600' : 'text-slate-400'
                           }`}
                           aria-hidden="true"
                         />
@@ -186,7 +186,7 @@ export function IncludedProductsSidebar({
                             <div className="text-[11px] text-slate-500 truncate mt-0.5 flex items-center gap-1.5">
                               <span
                                 className="w-1.5 h-1.5 rounded-full shrink-0"
-                                style={{ backgroundColor: '#F26522' }}
+                                style={{ backgroundColor: '#2C6691' }}
                                 aria-hidden="true"
                               />
                               <span className="truncate">{pack.name}</span>
@@ -197,7 +197,7 @@ export function IncludedProductsSidebar({
                             </div>
                           )}
                           {fam.selectedFeatureIds?.length > 0 && (
-                            <div className="text-[10px] text-orange-700 mt-0.5 font-medium">
+                            <div className="text-[10px] text-primary-700 mt-0.5 font-medium">
                               +{fam.selectedFeatureIds.length} à la carte item(s)
                             </div>
                           )}

@@ -41,7 +41,7 @@ export function ProposalSummaryFooter({ countryConfigs = [], clientInfo }) {
       {/* Scope and Governance Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-orange-600 shrink-0" aria-hidden="true" />
+          <ShieldCheck className="w-5 h-5 text-primary-600 shrink-0" aria-hidden="true" />
           <h2 className="font-bold text-slate-900 tracking-tight text-[16px]">
             Commercial Governance & Proposal Scope
           </h2>
@@ -57,7 +57,7 @@ export function ProposalSummaryFooter({ countryConfigs = [], clientInfo }) {
           <span className="text-slate-300">|</span>
           <span>
             Reporting Currency:{' '}
-            <strong className="text-orange-600 font-mono font-bold">
+            <strong className="text-primary-600 font-mono font-bold">
               {clientInfo.reportingCurrency}
             </strong>
           </span>

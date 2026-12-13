@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.errors import DOMAIN_ERRORS, http_error
 from app.db.session import get_db
+from app.services.permission_service import require_any_permission, require_permission
 from app.schemas.catalogue import (
     ProductFamilyCreate,
     ProductFamilyResponse,
@@ -42,6 +43,9 @@ from app.services.catalogue_service import (
 
 router = APIRouter()
 
+cat_read_perm = require_any_permission("proposal.view", "admin.masters", allow_bootstrap=True)
+cat_write_perm = require_permission("admin.masters", allow_bootstrap=True)
+
 
 # =============================================================================
 # 1. Product Family Endpoints
@@ -50,6 +54,7 @@ router = APIRouter()
 @router.get("/families", response_model=List[ProductFamilyResponse])
 def get_families(
     status: Optional[str] = Query(None, description="Filter by status (active | inactive | retired)"),
+    user_id: Optional[int] = Depends(cat_read_perm),
     db: Session = Depends(get_db),
 ):
     """Retrieve all product families."""
@@ -59,6 +64,7 @@ def get_families(
 @router.post("/families", response_model=ProductFamilyResponse, status_code=status.HTTP_201_CREATED)
 def post_family(
     payload: ProductFamilyCreate,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Create a new product family."""
@@ -71,6 +77,7 @@ def post_family(
 @router.get("/families/{family_id}", response_model=ProductFamilyResponse)
 def get_family_by_id(
     family_id: int,
+    user_id: Optional[int] = Depends(cat_read_perm),
     db: Session = Depends(get_db),
 ):
     """Retrieve a specific product family by ID."""
@@ -84,6 +91,7 @@ def get_family_by_id(
 def patch_family(
     family_id: int,
     payload: ProductFamilyUpdate,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Update a product family."""
@@ -96,6 +104,7 @@ def patch_family(
 @router.delete("/families/{family_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_family(
     family_id: int,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Delete a product family. Fails if products are attached to this family."""
@@ -113,6 +122,7 @@ def delete_family(
 def get_products(
     family_id: Optional[int] = Query(None, description="Filter by product family ID"),
     status: Optional[str] = Query(None, description="Filter by status (active | inactive | retired)"),
+    user_id: Optional[int] = Depends(cat_read_perm),
     db: Session = Depends(get_db),
 ):
     """Retrieve products with optional filtering."""
@@ -122,6 +132,7 @@ def get_products(
 @router.post("/products", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
 def post_product(
     payload: ProductCreate,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Create a new product module."""
@@ -134,6 +145,7 @@ def post_product(
 @router.get("/products/{product_id}", response_model=ProductResponse)
 def get_product_by_id(
     product_id: int,
+    user_id: Optional[int] = Depends(cat_read_perm),
     db: Session = Depends(get_db),
 ):
     """Retrieve a specific product by ID."""
@@ -147,6 +159,7 @@ def get_product_by_id(
 def patch_product(
     product_id: int,
     payload: ProductUpdate,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Update an existing product."""
@@ -159,6 +172,7 @@ def patch_product(
 @router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_product_endpoint(
     product_id: int,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Delete a product. Fails if features are attached to this product."""
@@ -176,6 +190,7 @@ def delete_product_endpoint(
 def get_features(
     product_id: Optional[int] = Query(None, description="Filter by product ID"),
     status: Optional[str] = Query(None, description="Filter by status (active | inactive | retired)"),
+    user_id: Optional[int] = Depends(cat_read_perm),
     db: Session = Depends(get_db),
 ):
     """Retrieve features with optional filtering."""
@@ -185,6 +200,7 @@ def get_features(
 @router.post("/features", response_model=FeatureResponse, status_code=status.HTTP_201_CREATED)
 def post_feature(
     payload: FeatureCreate,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Create a new feature."""
@@ -198,6 +214,7 @@ def post_feature(
 def patch_feature(
     feature_id: int,
     payload: FeatureUpdate,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Update a feature."""
@@ -210,6 +227,7 @@ def patch_feature(
 @router.delete("/features/{feature_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_feature_endpoint(
     feature_id: int,
+    user_id: Optional[int] = Depends(cat_write_perm),
     db: Session = Depends(get_db),
 ):
     """Delete a feature."""

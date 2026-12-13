@@ -16,7 +16,7 @@ export function PacksSidebar({
       {/* Top Header */}
       <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0 bg-slate-50/60">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
+          <div className="w-6 h-6 rounded-md bg-primary-100 text-primary-700 flex items-center justify-center shrink-0">
             <Package className="w-4 h-4" aria-hidden="true" />
           </div>
           <h2 className="text-[12px] font-bold uppercase tracking-wider text-slate-700">
@@ -57,7 +57,7 @@ export function PacksSidebar({
                 }}
                 className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer relative group ${
                   isSelected
-                    ? 'bg-[#FEF3EC] border-[#F26522] border-l-4 shadow-xs ring-1 ring-orange-500/20'
+                    ? 'bg-primary-100 border-secondary border-l-4 shadow-xs ring-1 ring-primary-500/20'
                     : 'bg-white hover:bg-slate-50/80 border-slate-200 shadow-2xs hover:border-slate-300'
                 }`}
               >
@@ -66,12 +66,12 @@ export function PacksSidebar({
                   <div className="flex items-center gap-2">
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: pack.color || '#F26522' }}
+                      style={{ backgroundColor: pack.color || '#2C6691' }}
                       aria-hidden="true"
                     />
                     <h3
                       className="text-[15px] sm:text-[16px] font-bold truncate leading-tight"
-                      style={{ color: pack.color || '#9A3412' }}
+                      style={{ color: pack.color || '#2C6691' }}
                       title={pack.name}
                     >
                       {pack.name}
@@ -108,8 +108,8 @@ export function PacksSidebar({
                     <span className="w-1.5 h-1.5 rounded-full bg-purple-600" aria-hidden="true" />
                     <span>AI Agent: {typeCounts.aiAgent}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-50 text-orange-700 font-medium border border-orange-200/60">
-                    <span className="w-1.5 h-1.5 rounded-full bg-orange-600" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-50 text-primary-700 font-medium border border-primary-200/60">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary-600" aria-hidden="true" />
                     <span>Partner: {typeCounts.partner}</span>
                   </span>
                 </div>
@@ -124,7 +124,7 @@ export function PacksSidebar({
         <button
           type="button"
           onClick={onCreateNewClick}
-          className="w-full py-2.5 px-4 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white shadow-xs transition-colors flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 cursor-pointer"
+          className="w-full py-2.5 px-4 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 active:bg-primary-800 text-white shadow-xs transition-colors flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer"
           aria-label="Create New Pack"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />

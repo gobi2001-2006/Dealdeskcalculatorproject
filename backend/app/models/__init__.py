@@ -58,8 +58,27 @@ from app.models.integrations import (
     ProposalClause,
     PublishJob,
 )
+from app.models.admin import (
+    AdminSetting,
+    ApprovalWorkflowStage,
+    EmailLog,
+    NotificationRule,
+    Region,
+    RolePermission,
+)
+from app.models.invitation import UserInvitation
+from app.models.password_reset import PasswordResetToken
 
 __all__ = [
+    # Phase 2 — Admin module
+    "AdminSetting",
+    "ApprovalWorkflowStage",
+    "EmailLog",
+    "NotificationRule",
+    "Region",
+    "RolePermission",
+    "UserInvitation",
+    "PasswordResetToken",
     "Base",
     # Wave 1 — Master data (in business flow order)
     "Currency",

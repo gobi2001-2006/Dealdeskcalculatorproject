@@ -89,6 +89,7 @@ from app.services.proposal_export_service import (
     StaleCalculationSnapshotError,
     _build_product_calculation_details,
     _format_fx_rate,
+    format_rate,
     _infer_pricing_model_label,
     _replace_placeholder_in_paragraph_el,
     _signed_discount_docx,
@@ -931,8 +932,12 @@ class TestFxAndRoundingUnit:
 
 class TestExportHelpersAndSnapshotValidationUnit:
     def test_formatting_and_label_helpers(self):
-        assert format_money(1234.5, "USD") == "$1,234.50"
-        assert format_money(1234.5, "INR") == "₹1,234.50"
+        # Document amounts are whole (rounded) values; rates keep a real fraction.
+        assert format_money(1234.5, "USD") == "$1,235"
+        assert format_money(1234.6, "INR") == "₹1,235"
+        assert format_money(1234.5, "USD", decimals=2) == "$1,234.50"
+        assert format_rate(80.0, "INR") == "₹80"
+        assert format_rate(2.75, "USD") == "$2.75"
         assert format_money(None, "USD") == "—"
         assert format_money("bad", "USD") == "—"
 
@@ -948,11 +953,12 @@ class TestExportHelpersAndSnapshotValidationUnit:
 
         assert _format_fx_rate(1.0) == "1"
         assert _format_fx_rate(0.0120481900) == "0.01204819"
+        assert _format_fx_rate(83.33333333) == "83.33"
         assert _format_fx_rate("invalid") == "1"
 
-        assert _signed_money(-50, "USD") == "−$50.00"
-        assert _signed_discount_docx(25, "USD") == "−$25.00"
-        assert _signed_discount_docx(0, "USD") == "$0.00"
+        assert _signed_money(-50, "USD") == "−$50"
+        assert _signed_discount_docx(25, "USD") == "−$25"
+        assert _signed_discount_docx(0, "USD") == "$0"
         assert _signed_discount_pdf(25, "USD") == "-USD 25.00"
         assert _signed_discount_pdf(0, "USD") == "USD 0.00"
 

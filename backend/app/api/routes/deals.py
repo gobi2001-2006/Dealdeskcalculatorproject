@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.errors import DOMAIN_ERRORS, http_error
 from app.db.session import get_db
+from app.services.permission_service import require_any_permission, require_permission
 from app.schemas.proposals import (
     DealCreate,
     DealResponse,
@@ -22,6 +23,9 @@ from app.services.deal_service import (
 
 router = APIRouter()
 
+deal_read_perm = require_any_permission("proposal.view", "proposal.edit_configurator", allow_bootstrap=True)
+deal_write_perm = require_permission("proposal.edit_configurator", allow_bootstrap=True)
+
 
 # ---------------------------------------------------------------------------
 # List deals
@@ -29,6 +33,7 @@ router = APIRouter()
 @router.get("/", response_model=List[DealResponse])
 def list_deals_endpoint(
     *,
+    user_id: Optional[int] = Depends(deal_read_perm),
     db: Session = Depends(get_db),
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(100, ge=1, le=500, description="Maximum number of records to return"),
@@ -55,7 +60,12 @@ def list_deals_endpoint(
 # Create a new deal
 # ---------------------------------------------------------------------------
 @router.post("/", response_model=DealResponse, status_code=201)
-def create_deal_endpoint(*, db: Session = Depends(get_db), payload: DealCreate):
+def create_deal_endpoint(
+    *,
+    user_id: Optional[int] = Depends(deal_write_perm),
+    db: Session = Depends(get_db),
+    payload: DealCreate,
+):
     try:
         return create_deal(db=db, data=payload)
     except DOMAIN_ERRORS as exc:
@@ -66,7 +76,11 @@ def create_deal_endpoint(*, db: Session = Depends(get_db), payload: DealCreate):
 # Retrieve a specific deal
 # ---------------------------------------------------------------------------
 @router.get("/{deal_id}", response_model=DealResponse)
-def get_deal_endpoint(deal_id: int, db: Session = Depends(get_db)):
+def get_deal_endpoint(
+    deal_id: int,
+    user_id: Optional[int] = Depends(deal_read_perm),
+    db: Session = Depends(get_db),
+):
     deal = get_deal(db=db, deal_id=deal_id)
     if not deal:
         raise HTTPException(status_code=404, detail="Deal not found")
@@ -80,6 +94,7 @@ def get_deal_endpoint(deal_id: int, db: Session = Depends(get_db)):
 def update_deal_endpoint(
     *,
     deal_id: int,
+    user_id: Optional[int] = Depends(deal_write_perm),
     db: Session = Depends(get_db),
     payload: DealUpdate,
 ):

@@ -87,7 +87,7 @@ function AddFamilyForm({ onClose, onAddFamily, existingFamilies = [] }) {
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
+          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 cursor-pointer"
           aria-label="Close dialog"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -118,7 +118,7 @@ function AddFamilyForm({ onClose, onAddFamily, existingFamilies = [] }) {
               className={`w-full px-3.5 py-2 text-[14px] bg-slate-50 border rounded-lg focus:outline-none focus:ring-2 focus:bg-white text-slate-900 ${
                 error
                   ? 'border-red-400 focus:ring-red-500 bg-red-50/30'
-                  : 'border-slate-300 focus:ring-emerald-600'
+                  : 'border-slate-300 focus:ring-primary-600'
               }`}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? 'family-name-error' : undefined}
@@ -147,7 +147,7 @@ function AddFamilyForm({ onClose, onAddFamily, existingFamilies = [] }) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Brief summary of modules and capabilities grouped under this family..."
-              className="w-full px-3.5 py-2 text-[14px] bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white text-slate-900 resize-none"
+              className="w-full px-3.5 py-2 text-[14px] bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600 focus:bg-white text-slate-900 resize-none"
             />
           </div>
 
@@ -173,7 +173,7 @@ function AddFamilyForm({ onClose, onAddFamily, existingFamilies = [] }) {
                     onClick={() => setSelectedIcon(item.name)}
                     className={`p-2.5 rounded-lg border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                       isSelected
-                        ? 'border-orange-500 bg-orange-50/80 text-orange-900 ring-2 ring-orange-500/20'
+                        ? 'border-primary-500 bg-primary-50/80 text-primary-900 ring-2 ring-primary-500/20'
                         : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900'
                     }`}
                     title={item.label}
@@ -197,7 +197,7 @@ function AddFamilyForm({ onClose, onAddFamily, existingFamilies = [] }) {
           </button>
           <button
             type="submit"
-            className="px-4 py-2 text-[13px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
+            className="px-4 py-2 text-[13px] font-bold text-white bg-primary-600 hover:bg-primary-400 rounded-full shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 cursor-pointer"
           >
             Create Family
           </button>
@@ -233,7 +233,7 @@ export function AddFamilyModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />

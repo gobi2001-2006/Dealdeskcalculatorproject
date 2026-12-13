@@ -22,7 +22,7 @@ export function PackEditorHeader({
         <div className="flex items-center gap-3">
           <span
             className="w-4 h-4 rounded-full shrink-0 shadow-2xs border border-white"
-            style={{ backgroundColor: formValues.color || '#F26522' }}
+            style={{ backgroundColor: formValues.color || '#2C6691' }}
             aria-hidden="true"
           />
           <div>
@@ -100,7 +100,7 @@ export function PackEditorHeader({
             </>
           )}
 
-          <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-orange-100 text-orange-800 border border-orange-200/80 font-mono">
+          <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-primary-100 text-primary-800 border border-primary-200/80 font-mono">
             {selectedCount} Selected
           </span>
 
@@ -135,7 +135,7 @@ export function PackEditorHeader({
             className={`w-full px-3.5 py-2 text-[14px] bg-slate-50 border rounded-lg focus:outline-none focus:ring-2 focus:bg-white text-slate-900 ${
               validationErrors.name
                 ? 'border-red-400 focus:ring-red-500 bg-red-50/20'
-                : 'border-slate-300 focus:ring-orange-500'
+                : 'border-slate-300 focus:ring-primary-500'
             }`}
             aria-invalid={Boolean(validationErrors.name)}
             aria-describedby={validationErrors.name ? 'pack-name-error' : undefined}
@@ -161,7 +161,7 @@ export function PackEditorHeader({
             value={formValues.description || ''}
             onChange={(e) => onChangeField('description', e.target.value)}
             placeholder="Brief commercial positioning summary..."
-            className="w-full px-3.5 py-2 text-[14px] bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-slate-900"
+            className="w-full px-3.5 py-2 text-[14px] bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white text-slate-900"
           />
         </div>
 
@@ -179,7 +179,7 @@ export function PackEditorHeader({
             value={formValues.code || ''}
             onChange={(e) => onChangeField('code', e.target.value.toUpperCase())}
             placeholder="e.g. TA-GROWTH-01"
-            className="w-full px-3.5 py-2 text-[14px] font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-slate-900 uppercase"
+            className="w-full px-3.5 py-2 text-[14px] font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white text-slate-900 uppercase"
           />
         </div>
 
@@ -195,7 +195,7 @@ export function PackEditorHeader({
             id="pack-family-select"
             value={formValues.familyId || ''}
             onChange={(e) => onChangeField('familyId', e.target.value)}
-            className="w-full px-3.5 py-2 text-[14px] bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-slate-900"
+            className="w-full px-3.5 py-2 text-[14px] bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-white text-slate-900"
           >
             <option value="">Cross-Family / General Commercial Pack</option>
             {families.map((fam) => (
@@ -220,14 +220,14 @@ export function PackEditorHeader({
               <input
                 id="pack-color-input"
                 type="color"
-                value={formValues.color || '#F26522'}
+                value={formValues.color || '#2C6691'}
                 onChange={(e) => onChangeField('color', e.target.value)}
                 className="w-8 h-8 rounded border border-slate-300 p-0.5 cursor-pointer bg-white"
                 title="Choose custom pack color"
                 aria-label="Choose custom pack color"
               />
               <span className="ml-2 font-mono text-[12px] text-slate-600 uppercase">
-                {formValues.color || '#F26522'}
+                {formValues.color || '#2C6691'}
               </span>
             </div>
 

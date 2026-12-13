@@ -77,9 +77,10 @@ class ProductFamily(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     code: Mapped[str] = mapped_column(
         String(50),
@@ -148,9 +149,10 @@ class Product(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     product_family_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -234,9 +236,10 @@ class Feature(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     product_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -333,9 +336,10 @@ class ProductDescription(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     feature_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -427,9 +431,10 @@ class Pack(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     code: Mapped[str] = mapped_column(
         String(50),
@@ -519,9 +524,10 @@ class PackVersion(Base):
     )
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        Integer().with_variant(BigInteger, "postgresql"),
         Identity(always=False),
         primary_key=True,
+        autoincrement=True,
     )
     pack_id: Mapped[int] = mapped_column(
         BigInteger,

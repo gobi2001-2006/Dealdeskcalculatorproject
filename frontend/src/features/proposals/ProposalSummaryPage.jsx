@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
+  ShieldCheck,
 } from 'lucide-react'
 import { CatalogueTopNav } from '../catalogue/CatalogueTopNav'
 import { SummaryStrip } from '../catalogue/SummaryStrip'
@@ -42,6 +43,8 @@ import { deserializeBackendProposal, serializeProposalToBackendSchema } from '..
 import { useProposal } from '../../context/ProposalContext'
 import { loadCatalogueMasters } from '../../utils/catalogueLookup'
 import { formatMoney, readCalculationTotals } from '../../utils/calculationView'
+import { canEditConfigurator, canEditDiscounts } from '../../auth/session'
+import { isProposalLocked } from '../../utils/proposalLock'
 
 export function ProposalSummaryPage() {
   const {
@@ -56,6 +59,9 @@ export function ProposalSummaryPage() {
   const [searchParams] = useSearchParams()
   const urlProposalId = searchParams?.get('proposalId')
   const effectiveProposalId = urlProposalId || clientInfo?.proposalId || null
+  const isLocked = isProposalLocked(clientInfo?.status)
+  const canEdit = canEditConfigurator() && !isLocked
+  const canRecalculate = canEdit || (canEditDiscounts() && !isLocked)
 
   const [showDiscounts, setShowDiscounts] = useState(false)
   const [toastMessage, setToastMessage] = useState('')
@@ -96,6 +102,8 @@ export function ProposalSummaryPage() {
         if (String(clientInfo?.proposalId) !== String(effectiveProposalId) || countryConfigs.length === 0) {
           setClientInfo(restored.clientInfo)
           setCountryConfigs(restored.countryConfigs)
+        } else {
+          setClientInfo((prev) => ({ ...prev, status: backendProposal.status }))
         }
         setCalcApiResult(
           latest ? { status: 'success', proposalId: effectiveProposalId, data: latest, isBackendCalculation: true } : null,
@@ -234,7 +242,15 @@ export function ProposalSummaryPage() {
       link.remove()
       window.URL.revokeObjectURL(downloadUrl)
 
-      showToast(`Proposal exported successfully as ${filename}`, 'success')
+      // The server falls back to the one-page commercial summary when it has no PDF converter.
+      if (format === 'pdf' && res.headers?.['x-proposal-pdf-mode'] === 'commercial-summary') {
+        showToast(
+          `Exported ${filename} as the commercial summary only: the server has no PDF converter for the full proposal. Use the Word export for the complete document.`,
+          'warning',
+        )
+      } else {
+        showToast(`Proposal exported successfully as ${filename}`, 'success')
+      }
     } catch (err) {
       const errStatus = err.response?.status
       let detail = describeApiError(err, 'Export failed')
@@ -267,7 +283,7 @@ export function ProposalSummaryPage() {
   const activeModalResult = modalCalcResult ?? calcApiResult
 
   return (
-    <div className="h-screen w-full flex flex-col bg-slate-100 overflow-hidden text-slate-800 antialiased font-sans">
+    <div className="h-screen w-full flex flex-col bg-white overflow-hidden text-slate-800 antialiased font-sans">
       <CatalogueTopNav activeSection="proposals" />
 
       <SummaryStrip
@@ -291,7 +307,7 @@ export function ProposalSummaryPage() {
               : 'bg-rose-50 text-rose-900 border-rose-200'
           }`}
         >
-          <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+          <div className="flex items-center gap-2 w-full">
             {toastType === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
             ) : toastType === 'warning' ? (
@@ -304,8 +320,8 @@ export function ProposalSummaryPage() {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto bg-[#F8FAFC]">
-        <main className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6" aria-label="Proposal Summary Workspace">
+      <div className="flex-1 overflow-y-auto bg-white">
+        <main className="w-full p-4 sm:p-6 lg:p-8 space-y-6" aria-label="Proposal Summary Workspace">
           {loadError && (
             <div role="alert" className="p-4 rounded-lg border border-rose-200 bg-rose-50 text-[12px] text-rose-900">
               {loadError}
@@ -313,7 +329,7 @@ export function ProposalSummaryPage() {
           )}
           {!hasProposalScope ? (
             <section aria-label="No Proposal Configured" className="bg-white rounded-xl border border-slate-200 p-12 text-center shadow-xs space-y-4 max-w-xl mx-auto mt-8">
-              <div className="w-14 h-14 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center text-orange-600 mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-primary-50 border border-primary-200 flex items-center justify-center text-primary-600 mx-auto">
                 <Globe className="w-7 h-7" aria-hidden="true" />
               </div>
               <div className="space-y-1">
@@ -324,7 +340,7 @@ export function ProposalSummaryPage() {
                 </p>
               </div>
               <div className="pt-2">
-                <Link to="/calculator" className="inline-flex items-center gap-2 px-4 py-2 text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-2xs transition-colors">
+                <Link to="/calculator" className="inline-flex items-center gap-2 px-4 py-2 text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white shadow-2xs transition-colors">
                   <span>Configure Proposal</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
@@ -336,7 +352,7 @@ export function ProposalSummaryPage() {
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h1 className="text-[26px] sm:text-[28px] font-bold text-slate-900 tracking-tight leading-tight">Proposal Summary — {clientInfo.clientName}</h1>
-                    <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-800 text-orange-400 border border-slate-700">{currencyCode}</span>
+                    <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-primary-100 text-primary-600 border border-primary-200">{currencyCode}</span>
                     {totals ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
@@ -358,7 +374,7 @@ export function ProposalSummaryPage() {
                     role="switch"
                     aria-checked={showDiscounts}
                     onClick={() => setShowDiscounts(!showDiscounts)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg border transition-all shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 cursor-pointer ${showDiscounts ? 'bg-orange-600 text-white border-orange-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg border transition-all shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-200 cursor-pointer ${showDiscounts ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`}
                     aria-label="Show Discounts Toggle"
                   >
                     {showDiscounts ? <Eye className="w-4 h-4" aria-hidden="true" /> : <EyeOff className="w-4 h-4 text-slate-400" aria-hidden="true" />}
@@ -369,7 +385,7 @@ export function ProposalSummaryPage() {
                     type="button"
                     onClick={() => handleExportProposal('pdf')}
                     disabled={isExportingDocx || isExportingPdf}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-full bg-white border border-primary-600 text-primary-600 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:opacity-60 cursor-pointer hover:border-primary-400 hover:text-primary-400"
                     title="Export commercial summary report (.pdf)"
                     aria-label="Export PDF"
                   >
@@ -377,11 +393,20 @@ export function ProposalSummaryPage() {
                     <span>{isExportingPdf ? 'Exporting PDF…' : 'Export PDF'}</span>
                   </button>
 
+                  <Link
+                    to={`/proposals/review${effectiveProposalId ? `?proposalId=${effectiveProposalId}` : ''}`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-bold rounded-full bg-primary-600 border border-primary-600 text-white hover:bg-primary-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-200 cursor-pointer"
+                    title="Review completeness and submit proposal for governance approval"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-white" aria-hidden="true" />
+                    <span>Review & Submit</span>
+                  </Link>
+
                   <button
                     type="button"
                     onClick={() => handleExportProposal('docx')}
                     disabled={isExportingDocx || isExportingPdf}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg bg-orange-600 border border-orange-600 text-white hover:bg-orange-700 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-bold rounded-full bg-primary-600 border border-primary-600 text-white hover:bg-primary-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:opacity-60 cursor-pointer"
                     title="Export official Adrenalin proposal document (.docx) with final calculated commercial values"
                     aria-label="Export Proposal"
                   >
@@ -389,15 +414,19 @@ export function ProposalSummaryPage() {
                     <span>{isExportingDocx ? 'Exporting…' : 'Export Proposal'}</span>
                   </button>
 
-                  <button type="button" onClick={handleTriggerSave} disabled={isSaving} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-60 cursor-pointer">
-                    <Save className="w-4 h-4 text-slate-600" aria-hidden="true" />
-                    <span>{isSaving ? 'Saving…' : 'Save Proposal'}</span>
-                  </button>
+                  {canEdit && (
+                    <button type="button" onClick={handleTriggerSave} disabled={isSaving} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-full bg-white border border-primary-600 text-primary-600 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:opacity-60 cursor-pointer hover:border-primary-400 hover:text-primary-400">
+                      <Save className="w-4 h-4 text-slate-600" aria-hidden="true" />
+                      <span>{isSaving ? 'Saving…' : 'Save Proposal'}</span>
+                    </button>
+                  )}
 
-                  <button type="button" onClick={handleTriggerCalculation} disabled={isCalculating} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-lg bg-[#0B1528] text-white hover:bg-slate-800 transition-colors shadow-2xs disabled:opacity-60 cursor-pointer" title="Recalculate proposal totals">
-                    <RefreshCw className={`w-4 h-4 text-orange-400 ${isCalculating ? 'animate-spin' : ''}`} aria-hidden="true" />
-                    <span>{isCalculating ? 'Calculating…' : 'Recalculate'}</span>
-                  </button>
+                  {canRecalculate && (
+                    <button type="button" onClick={handleTriggerCalculation} disabled={isCalculating} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-semibold rounded-full bg-white border border-primary-600 text-primary-600 hover:border-primary-400 hover:text-primary-400 transition-colors shadow-2xs disabled:opacity-60 cursor-pointer" title="Recalculate proposal totals">
+                      <RefreshCw className={`w-4 h-4 ${isCalculating ? 'animate-spin' : ''}`} aria-hidden="true" />
+                      <span>{isCalculating ? 'Calculating…' : 'Recalculate'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -418,7 +447,7 @@ export function ProposalSummaryPage() {
                     <span className="text-[12px]">{summaryCounts.countriesCount} {summaryCounts.countriesCount === 1 ? 'Region' : 'Regions'}</span>
                   </div>
                   <div className="flex items-center gap-3 text-[11px]">
-                    <span className="text-slate-500">Discounts Detail: <strong className={showDiscounts ? 'text-orange-600' : 'text-slate-600'}>{showDiscounts ? 'Visible' : 'Hidden'}</strong></span>
+                    <span className="text-slate-500">Discounts Detail: <strong className={showDiscounts ? 'text-primary-600' : 'text-slate-600'}>{showDiscounts ? 'Visible' : 'Hidden'}</strong></span>
                     <span className="text-slate-300">|</span>
                     <span className="text-slate-500">Financial Calculation: <strong className="text-slate-700 font-mono">{totals ? `Snapshot #${totals.snapshotId}` : 'Not calculated'}</strong></span>
                   </div>
@@ -431,18 +460,20 @@ export function ProposalSummaryPage() {
               <ProposalSummaryFooter countryConfigs={countryConfigs} clientInfo={clientInfo} />
 
               <div className="flex items-center justify-between pt-3 pb-6 border-t border-slate-200">
-                <Link to={`/pricing-discounts${effectiveProposalId ? `?proposalId=${effectiveProposalId}` : ''}`} className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] text-[13px] font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs">
+                <Link to={`/pricing-discounts${effectiveProposalId ? `?proposalId=${effectiveProposalId}` : ''}`} className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] text-[13px] font-medium rounded-full bg-white border border-primary-600 text-primary-600 transition-colors shadow-2xs hover:border-primary-400 hover:text-primary-400">
                   <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                   <span>Return to Pricing &amp; Discounts</span>
                 </Link>
                 <div className="flex items-center gap-2.5">
-                  <Link to={`/calculator${effectiveProposalId ? `?proposalId=${effectiveProposalId}` : ''}`} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs">
+                  <Link to={`/calculator${effectiveProposalId ? `?proposalId=${effectiveProposalId}` : ''}`} className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-[13px] font-medium rounded-full bg-white border border-primary-600 text-primary-600 transition-colors shadow-2xs hover:border-primary-400 hover:text-primary-400">
                     <span>Edit Configurator Scope</span>
                   </Link>
-                  <button type="button" onClick={handleTriggerSave} disabled={isSaving} className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[40px] text-[13px] font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white transition-colors shadow-2xs disabled:opacity-60 cursor-pointer">
-                    <Save className="w-4 h-4" aria-hidden="true" />
-                    <span>{isSaving ? 'Saving…' : 'Save Final Proposal Draft'}</span>
-                  </button>
+                  {canEdit && (
+                    <button type="button" onClick={handleTriggerSave} disabled={isSaving} className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[40px] text-[13px] font-bold rounded-full bg-primary-600 hover:bg-primary-400 text-white transition-colors shadow-2xs disabled:opacity-60 cursor-pointer">
+                      <Save className="w-4 h-4" aria-hidden="true" />
+                      <span>{isSaving ? 'Saving…' : 'Save Final Proposal Draft'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </>

@@ -7,11 +7,14 @@ export function SummaryStrip({
   pricingFcv = '—',
   servicesValue = '—',
   grandTotal = '—',
+  proposalCode = null,
+  proposalStatus = null,
 }) {
   const summaryItems = [
     {
-      label: 'Client',
-      value: clientName,
+      label: 'Client / Proposal',
+      value: proposalCode ? `${clientName} (${proposalCode})` : clientName,
+      badge: proposalStatus,
     },
     {
       label: 'Countries',
@@ -43,7 +46,7 @@ export function SummaryStrip({
       aria-label="Commercial Master Summary"
       className="bg-white border-b border-slate-200 shrink-0 shadow-2xs"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5">
+      <div className="w-full px-4 sm:px-6 py-2.5">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 lg:gap-0 lg:divide-x lg:divide-slate-200/80">
           {summaryItems.map((item, index) => (
             <div
@@ -56,9 +59,16 @@ export function SummaryStrip({
                   : 'lg:px-4'
               }`}
             >
-              <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 truncate">
-                {item.label}
-              </span>
+              <div className="flex items-center gap-1.5 truncate">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 truncate">
+                  {item.label}
+                </span>
+                {item.badge && (
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider bg-primary-100 text-primary-800 border border-primary-200 shrink-0">
+                    {item.badge}
+                  </span>
+                )}
+              </div>
               <span
                 title={String(item.value)}
                 className={`text-[13px] sm:text-[14px] font-semibold mt-0.5 truncate ${

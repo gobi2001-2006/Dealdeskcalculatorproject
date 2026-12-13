@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from app.api.errors import DOMAIN_ERRORS, http_error
 from app.db.session import get_db
+from app.services.permission_service import require_any_permission, require_permission
 from app.schemas.catalogue import (
     PackCreate,
     PackResponse,
@@ -50,6 +51,9 @@ from app.services.catalogue_service import (
 
 router = APIRouter()
 
+pack_read_perm = require_any_permission("proposal.view", "admin.masters", allow_bootstrap=True)
+pack_write_perm = require_permission("admin.masters", allow_bootstrap=True)
+
 
 class PackCreateWithItems(PackCreate):
     """Payload to create a pack and optionally bundle initial features."""
@@ -66,6 +70,7 @@ class PackCreateWithItems(PackCreate):
 )
 def list_packs_endpoint(
     status: Optional[str] = Query(None, description="Filter by status (active | inactive | retired)"),
+    user_id: Optional[int] = Depends(pack_read_perm),
     db: Session = Depends(get_db),
 ):
     """Retrieve all packs including their versions."""
@@ -80,6 +85,7 @@ def list_packs_endpoint(
 )
 def create_pack_endpoint(
     payload: PackCreateWithItems,
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Create a new pack bundle and initialize Version 1 with selected features."""
@@ -105,6 +111,7 @@ def create_pack_endpoint(
 )
 def get_pack_endpoint(
     pack_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(pack_read_perm),
     db: Session = Depends(get_db),
 ):
     """Retrieve pack detail by pack ID."""
@@ -122,6 +129,7 @@ def get_pack_endpoint(
 def update_pack_endpoint(
     pack_id: int = Path(..., gt=0),
     payload: PackUpdate = ...,
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Update pack metadata (name, code, variant, etc.)."""
@@ -138,6 +146,7 @@ def update_pack_endpoint(
 )
 def delete_pack_endpoint(
     pack_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Delete a pack and its versions."""
@@ -154,6 +163,7 @@ def delete_pack_endpoint(
 )
 def get_pack_version_endpoint(
     pack_version_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(pack_read_perm),
     db: Session = Depends(get_db),
 ):
     """Get specific pack version and its constituent items."""
@@ -171,6 +181,7 @@ def get_pack_version_endpoint(
 )
 def create_pack_version_endpoint(
     payload: PackVersionCreate,
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Create a new version under a pack."""
@@ -188,6 +199,7 @@ def create_pack_version_endpoint(
 def update_pack_version_endpoint(
     pack_version_id: int = Path(..., gt=0),
     payload: PackVersionUpdate = ...,
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Update pack version (e.g. status: active | locked | superseded)."""
@@ -207,6 +219,7 @@ def add_item_endpoint(
     pack_version_id: int = Path(..., gt=0),
     feature_id: int = Path(..., gt=0),
     is_required: bool = Query(True, description="Whether this feature is required (mandatory) or optional"),
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Add a feature item to a pack version."""
@@ -229,6 +242,7 @@ def add_item_endpoint(
 def remove_item_endpoint(
     pack_version_id: int = Path(..., gt=0),
     feature_id: int = Path(..., gt=0),
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Remove a feature item from a pack version."""
@@ -246,6 +260,7 @@ def remove_item_endpoint(
 def sync_items_endpoint(
     pack_version_id: int = Path(..., gt=0),
     payload: Union[List[PackItemInput], PackItemsSyncRequest] = Body(...),
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Synchronize all items in an active or draft pack version with their requirement flags."""
@@ -266,6 +281,7 @@ def patch_item_endpoint(
     feature_id: int = Path(..., gt=0),
     payload: Optional[PackItemUpdate] = Body(None),
     is_required: Optional[bool] = Query(None, description="Whether this feature is required (mandatory) or optional"),
+    user_id: Optional[int] = Depends(pack_write_perm),
     db: Session = Depends(get_db),
 ):
     """Update required status for an existing feature item in a pack version."""
